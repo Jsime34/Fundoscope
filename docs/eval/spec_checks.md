@@ -1,0 +1,83 @@
+# Requirement checks
+
+Measurements behind success measures of the requirements specification that are checked by hand
+or against other software. The automated tests cover the rest.
+
+## FR-01: parcel areas against QGIS
+
+The measure: for three test parcels, the area agrees with the ellipsoidal area measured in QGIS
+within 1 %.
+
+Measured on 2026-11-28 with QGIS 3.44.14: the ellipsoidal area on WGS 84 (EPSG:7030), computed
+by QGIS's own `QgsDistanceArea` (what the Identify tool and the `$area` expression show when the
+project ellipsoid is WGS 84). Fundoscope measures the area in the parcel's UTM zone.
+
+| Parcel | File | Fundoscope | QGIS, ellipsoidal | Difference |
+|---|---|---:|---:|---:|
+| ARE-0001, the demo parcel (Pampa de Majes) | KML | 3.1446 ha | 3.1405 ha | +0.13 % |
+| Lote demo, the public test parcel near Ica (75.73° W, 14.07° S) | GeoJSON | 9.0000 ha | 9.0058 ha | −0.06 % |
+| Cuadro de 500 ha, a public test square in the Pampa (72.20° W, 16.30° S) | GeoJSON | 500.0000 ha | 499.2934 ha | +0.14 % |
+
+**Result: passed.** The largest difference is 0.14 %. It comes from the UTM projection, which
+shrinks areas slightly near the zone's central meridian (75° W, Ica) and stretches them toward
+the zone's edges (the Pampa de Majes is about 2.8° east of it). The geodesic area computed with
+pyproj agrees with QGIS to 0.0001 % for all three.
+
+To repeat it in QGIS: add the parcel file as a vector layer; in Project → Properties → General,
+set the ellipsoid to WGS 84 and the area unit to hectares; then click the parcel with the
+Identify tool and read "Area (Ellipsoidal — WGS 84)".
+
+## FR-04: mean NDVI against Copernicus Browser
+
+The measure: on three clear dates, the mean NDVI agrees with the Copernicus Browser statistics
+for the same parcel within ±0.03.
+
+Fundoscope's values come from ARE-0001's daily table (`observations.csv`, written by
+`fundoscope history` on 2026-09-30). The three dates are fully clear (clear share 100 %, 355
+pixels), one before and two after the January 2022 change in Sentinel-2 processing, with a low, a
+middle, and a high NDVI.
+
+| Date | Fundoscope mean NDVI | Copernicus Browser mean NDVI | Difference |
+|---|---:|---:|---:|
+| 2019-08-03 | 0.744 | | |
+| 2022-06-28 | 0.207 | | |
+| 2025-01-23 | 0.447 | | |
+
+**Result: pending** (measured by hand in Copernicus Browser).
+
+In Copernicus Browser (https://browser.dataspace.copernicus.eu, signed in): upload the parcel's
+KML as the area of interest, choose Sentinel-2 L2A and the NDVI layer, open the area's
+statistical information, set the maximum cloud cover to 100 % and a period that includes the
+date, and read the mean on that date (or download the CSV). Copernicus Browser chooses its own
+pixels along the parcel's edge, so differences of about 0.01 are expected.
+
+## FR-15: valley dashboard load time on Fast 4G
+
+The measure: the page loads in 3 seconds or less with Chrome's "Fast 4G" network throttling.
+
+Measured on 2026-11-28 in Chrome 158 with the production build (`npm run build`, then
+`npm run preview`) and the API and database running on this computer. Each load used Chrome's
+Fast 4G preset (9 Mbps × 0.9 download, 1.5 Mbps × 0.9 upload, 165 ms added to every request),
+an empty cache, and a new browser. Five loads of `/valle/majes` per screen size; the phone is
+375 × 812 px at 2× pixel density. "Numbers on screen" is when the hectares by crop appear; "map
+complete" is when the last request has finished (the basemap tiles and both map overlays) and
+the map has drawn it.
+
+| Screen | Numbers on screen | Map complete | Downloaded |
+|---|---:|---:|---:|
+| Phone, 375 px | 0.93–0.95 s | 2.29–2.41 s | 0.85 MB in 20 requests |
+| Desktop, 1280 px | 0.94–1.00 s | 2.53–2.67 s | 0.91 MB in 23 requests |
+
+**Result: passed.** The slowest load drew the whole map in 2.67 s. Without throttling, the same
+page completes in 1.0 s on a phone.
+
+Where the time goes on a phone: the page and the app code (0.07 MB) arrive by 0.5 s; the
+dashboard's own code and the counts (6 kB) put the numbers on screen at 0.95 s; the map library
+(0.28 MB, plus its 0.14 MB worker) follows, then 6 basemap tiles (0.09 MB) and the two overlay
+images, farmland and the selected crop (0.24 MB). The dashboard does not download the parcel
+report's code or charts.
+
+To repeat it by hand: open `/valle/majes` in Chrome, open DevTools → Network, tick "Disable
+cache", choose "Fast 4G" in the throttling menu, reload, and read "Finish" at the bottom of the
+Network panel once the map has drawn. On a deployed server, the distance to the server adds to
+each request; the throttling already adds 165 ms to each.
