@@ -42,12 +42,18 @@ h1, h2, h3, p { margin: 0; }
 .card h2 { font-size: 15px; font-weight: 650; margin-bottom: 12px; }
 .card .hint { color: var(--muted); font-size: 12.5px; }
 
-.grid { display: grid; gap: 16px; }
-.grid.top { grid-template-columns: 360px 1fr; align-items: stretch; }
-@media (max-width: 900px) { .grid.top { grid-template-columns: 1fr; } }
-.stack { display: grid; gap: 16px; align-content: start; }
-.grid.pair { grid-template-columns: 1fr 1fr; align-items: start; }
-@media (max-width: 1100px) { .grid.pair { grid-template-columns: 1fr; } }
+/* minmax(0, 1fr): a column may shrink below its widest content (a chart, a table, a long
+   flag), which then wraps or scrolls inside its card instead of widening the page. */
+.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.grid.top { grid-template-columns: 360px minmax(0, 1fr); align-items: stretch; }
+@media (max-width: 900px) { .grid.top { grid-template-columns: minmax(0, 1fr); } }
+.stack { display: grid; gap: 16px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.grid.pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1100px) { .grid.pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .app { padding: 16px 16px 32px; }
+  .card { padding: 16px; }
+}
 
 /* Upload */
 .dropzone {
@@ -105,7 +111,7 @@ h1, h2, h3, p { margin: 0; }
 .stored-meta { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 
 /* Summary */
-.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13.5px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 13.5px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
 .parcel-name { font-size: 18px; font-weight: 650; margin-bottom: 2px; }
@@ -181,7 +187,7 @@ td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--grid);
 th:first-child, td:first-child { text-align: left; }
 tbody tr:hover { background: #f4f4f1; }
 .flags { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.flag { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 10px 12px; border-radius: 8px;
+.flag { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 10px 12px; border-radius: 8px;
   background: var(--warn-soft); border-left: 3px solid var(--warn); }
 .flag.minor { background: transparent; border-left-color: var(--grid); }
 .flag p { margin: 0; font-size: 14px; line-height: 1.45; }

@@ -1,26 +1,11 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { Map as MapLibreMap, NavigationControl, ScaleControl, setWorkerUrl } from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { Map as MapLibreMap, NavigationControl, ScaleControl } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 
-setWorkerUrl(workerUrl);
+import { imageryStyle, MAX_ZOOM } from "../basemap";
 
-const STYLE = {
-  version: 8,
-  sources: {
-    imagery: {
-      type: "raster",
-      tiles: [
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      ],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: "Imágenes © Esri, Maxar, Earthstar Geographics",
-    },
-  },
-  layers: [{ id: "imagery", type: "raster", source: "imagery" }],
-};
+const STYLE = imageryStyle("Imágenes © Esri, Maxar, Earthstar Geographics");
 
 function boundsOf(corners) {
   const lons = corners.map((c) => c[0]);
@@ -41,6 +26,7 @@ export default function ValleyMap({ corners, farmlandImage, classImage, visible,
       style: STYLE,
       bounds: boundsOf(corners),
       fitBoundsOptions: { padding: 12 },
+      maxZoom: MAX_ZOOM,
       attributionControl: { compact: true },
     });
     instance.addControl(new NavigationControl({ showCompass: false }), "top-right");

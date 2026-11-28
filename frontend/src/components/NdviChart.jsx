@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -24,6 +25,16 @@ const COLORS = {
   muted: "#898781",
 };
 const DAY = 86_400_000;
+const MARGIN = { top: 26, right: 14, bottom: 0, left: -10 };
+const Y_AXIS_WIDTH = 44;
+
+// A campaign band's label for the room it has on screen: "2018/19", "18/19" on a phone, or
+// none (the year ticks below still say where it is).
+function bandLabel(campaign, pixels) {
+  if (pixels >= 50) return { value: campaign, fontSize: 11 };
+  if (pixels >= 30) return { value: campaign.slice(2), fontSize: 10 };
+  return null;
+}
 
 function toTime(iso) {
   return Date.parse(`${iso}T00:00:00Z`);
@@ -48,6 +59,7 @@ function ChartTooltip({ active, payload, label }) {
 // NDVI and NDWI over time: clear satellite dates as dots, the cleaned curves as lines,
 // and the agricultural campaigns (Aug-Jul) as alternating bands.
 export default function NdviChart({ series, observations, campaigns }) {
+  const [width, setWidth] = useState(0);
   const line = series.map((p) => ({ t: toTime(p.date), ndvi: p.ndvi, ndwi: p.ndwi }));
   const dots = observations.map((p) => ({ t: toTime(p.date), clear: p.ndvi }));
   if (line.length === 0) return <p className="hint">No clear satellite images to plot.</p>;
@@ -58,11 +70,14 @@ export default function NdviChart({ series, observations, campaigns }) {
   for (let y = new Date(first).getUTCFullYear() + 1; Date.UTC(y, 0, 1) <= last; y += 1) {
     yearTicks.push(Date.UTC(y, 0, 1));
   }
+  const plotWidth = width - Y_AXIS_WIDTH - MARGIN.left - MARGIN.right;
   const bands = campaigns.map((c, i) => {
     const [start, end] = campaignRange(c.campaign);
     const x1 = Math.max(start, first);
     const x2 = Math.min(end, last);
-    return { label: c.campaign, x1, x2, shaded: i % 2 === 0, wide: x2 - x1 > 150 * DAY };
+    const pixels = ((x2 - x1) / (last - first)) * plotWidth;
+    const label = x2 - x1 > 150 * DAY ? bandLabel(c.campaign, pixels) : null; // no stubs
+    return { key: c.campaign, label, x1, x2, shaded: i % 2 === 0 };
   });
   // Ticks every 0.2; go below 0 only if NDWI does (bare desert can be slightly negative).
   const lowest = Math.min(0, ...line.map((p) => p.ndwi ?? 0));
@@ -71,19 +86,19 @@ export default function NdviChart({ series, observations, campaigns }) {
   for (let v = yMin; v <= 1.0001; v += 0.2) yTicks.push(Math.round(v * 10) / 10);
 
   return (
-    <ResponsiveContainer width="100%" height={340}>
-      <ComposedChart data={line} margin={{ top: 26, right: 14, bottom: 0, left: -10 }}>
+    <ResponsiveContainer width="100%" height={340} onResize={(w) => setWidth(w)}>
+      <ComposedChart data={line} margin={MARGIN}>
         {bands.map((b) => (
           <ReferenceArea
-            key={b.label}
+            key={b.key}
             x1={b.x1}
             x2={b.x2}
             fill={b.shaded ? COLORS.band : "#ffffff"}
             fillOpacity={b.shaded ? 1 : 0}
             ifOverflow="hidden"
             label={
-              b.wide
-                ? { value: b.label, position: "insideTop", dy: -22, fill: COLORS.muted, fontSize: 11 }
+              b.label
+                ? { ...b.label, position: "insideTop", dy: -22, fill: COLORS.muted }
                 : undefined
             }
           />
@@ -105,7 +120,7 @@ export default function NdviChart({ series, observations, campaigns }) {
           interval={0}
           stroke={COLORS.axis}
           tick={{ fill: COLORS.muted, fontSize: 12 }}
-          width={44}
+          width={Y_AXIS_WIDTH}
         />
         <Tooltip content={<ChartTooltip />} cursor={{ stroke: COLORS.axis }} />
         <Legend verticalAlign="bottom" height={30} iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
