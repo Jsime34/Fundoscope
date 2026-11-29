@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy.exc import OperationalError
 
+from fundoscope.cli.labels import credit_limit
 from fundoscope.cli.model import default_models_dir
 from fundoscope.db import SqlValleyStore, StoredValleyRun, ValleyStore
 from fundoscope.ingest import ParcelError
@@ -30,7 +31,7 @@ from fundoscope.pipeline.valley_store import (
     load_valley,
     valley_dir,
 )
-from fundoscope.sentinel import CreditBudget, batch_cap
+from fundoscope.sentinel import CreditBudget
 from fundoscope.valley import Tile
 
 TYPICAL_REQUEST_CREDITS = 7.0  # measured: one 100 km² box, 1 or 3 months
@@ -82,17 +83,9 @@ def run_valley_refresh(
         print(NO_DATABASE)
         return 1
 
-    limit = 0.0
-    if plan.downloads:
-        limits = [cap, None if used_credits is None else batch_cap(used_credits)]
-        if limits == [None, None]:
-            print(
-                "Pass --used-credits N, the openEO credits already used this month (Billing "
-                "tab of https://marketplace-portal.dataspace.copernicus.eu), or --cap N."
-            )
-            return 1
-        limit = min(value for value in limits if value is not None)
-        print(f"This run may spend up to {limit:,.0f} credits.")
+    limit = credit_limit(used_credits, cap) if plan.downloads else 0.0
+    if limit is None:
+        return 1
     try:
         refresh = refresh_valley(
             plan,

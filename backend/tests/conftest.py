@@ -223,6 +223,78 @@ def training_inputs(tmp_path_factory):
     return labels, features
 
 
+# --- the final test on the field-verified parcels (FR-06) --------------------------------------
+
+FINAL_TEST_TODAY = "2026-12-15"
+FINAL_TEST_CARD = {
+    "version": "rf_v1",
+    "trained_at": "2026-11-23T20:47:12",
+    "classes": ["fallow/bare", "grape"],
+    "merged_classes": {},
+    "cross_validation": {"macro_f1": 0.94},
+}
+_FIELD_ORIGIN = to_utm(Point(-75.73, -14.07), 32718)  # public farmland near Ica
+
+
+def _field_square(index: int, width: float = 100.0):
+    x = _FIELD_ORIGIN.x + index * 500
+    return from_utm(box(x, _FIELD_ORIGIN.y, x + width, _FIELD_ORIGIN.y + 250), 32718)
+
+
+@pytest.fixture(scope="session")
+def final_test_inputs(training_inputs, tmp_path_factory):
+    """Labels with five field-verified parcels, and a small model trained on the training pixels.
+
+    The field-verified parcels, in label order: ICA-0999 grape 2024/25; ICA-0995 paprika
+    2023/24-2024/25; ICA-0996 fallow 2024/25 (bare in `field_fetch`); ICA-0997 grape, too
+    narrow to sample; ICA-0998 grape 2025/26-2026/27, the last campaign still in progress on
+    `FINAL_TEST_TODAY`. The model knows grape (green) and fallow/bare. Returns (labels, models
+    folder); scoring writes to the folder, so copy it first.
+    """
+    import geopandas as gpd
+    import joblib
+
+    from fundoscope.ml import fit, training_table
+    from fundoscope.pipeline import (
+        CARD_FILE,
+        MODEL_FILE,
+        extraction_tasks,
+        load_training_pixels,
+    )
+
+    labels, features = training_inputs
+    base = labels[labels["parcel_id"] == "ICA-0999"].iloc[0].to_dict()
+    rows = [
+        base | {"parcel_id": "ICA-0995", "crop": "paprika", "from_campaign": "2023/24",
+                "geometry": _field_square(995)},
+        base | {"parcel_id": "ICA-0996", "crop": "fallow", "geometry": _field_square(996)},
+        base | {"parcel_id": "ICA-0997", "geometry": _field_square(997, 25.0)},
+        base | {"parcel_id": "ICA-0998", "from_campaign": "2025/26", "to_campaign": "2026/27",
+                "geometry": _field_square(998)},
+    ]  # fmt: skip
+    every = gpd.GeoDataFrame(
+        pd.concat([labels, pd.DataFrame(rows)], ignore_index=True), geometry="geometry", crs=4326
+    )
+    models = tmp_path_factory.mktemp("final-test-models")
+    pixels = load_training_pixels(extraction_tasks(labels), features)
+    small = {"n_estimators": 10, "class_weight": "balanced_subsample", "random_state": 0}
+    joblib.dump(fit(training_table(pixels, labels), small | {"n_jobs": 1}), models / MODEL_FILE)
+    (models / CARD_FILE).write_text(json.dumps(FINAL_TEST_CARD), encoding="utf-8")
+    return every, models
+
+
+@pytest.fixture
+def field_fetch() -> FakeCampaignComposites:
+    """Composites for the field-verified parcels: ICA-0996 bare all year, the others green."""
+    from fundoscope.ingest import ParcelFeature, validate_parcel
+
+    # ICA-0996 as the pipeline sees it: in its own UTM zone (19S, 500 km east of the others).
+    fallow = validate_parcel([ParcelFeature(None, _field_square(996))]).geometry_utm
+    return FakeCampaignComposites(
+        bare=lambda geometry: abs(geometry.bounds[0] - fallow.bounds[0]) < 1
+    )
+
+
 # --- the valley crop count (FR-14) ------------------------------------------------------------
 
 VALLEY_CLASSES = ["alfalfa", "fallow/bare", "grape", "other annual crops"]

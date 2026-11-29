@@ -83,19 +83,12 @@ def run_labels_extract(
     if dry_run:
         return 0
     if todo:
-        limits = [cap, None if used_credits is None else batch_cap(used_credits)]
-        if limits == [None, None]:
-            print(
-                "Pass --used-credits N, the openEO credits already used this month (Billing "
-                "tab of https://marketplace-portal.dataspace.copernicus.eu), or --cap N."
-            )
+        limit = credit_limit(used_credits, cap)
+        if limit is None:
             return 1
-        limit = min(value for value in limits if value is not None)
-        print(f"This run may spend up to {limit:,.0f} credits.")
-
         options = {"fetch": fetch} if fetch else {}
         extraction = extract_training_data(
-            tasks, out, CreditBudget(limit), on_result=_progress(len(todo)), **options
+            tasks, out, CreditBudget(limit), on_result=download_progress(len(todo)), **options
         )
         print(format_extraction(extraction, out))
         if extraction.remaining:
@@ -104,6 +97,24 @@ def run_labels_extract(
     check = check_curves(load_training_pixels(tasks, out), labels)
     print(format_curve_check(check))
     return 0 if not check.unreviewed else 1
+
+
+def credit_limit(used_credits: float | None, cap: float | None) -> float | None:
+    """What a run may spend: the lower of `cap` and 80 % of the month's free credits minus
+    `used_credits`.
+
+    Prints the limit; when neither is given, prints what to pass and returns None.
+    """
+    limits = [cap, None if used_credits is None else batch_cap(used_credits)]
+    if limits == [None, None]:
+        print(
+            "Pass --used-credits N, the openEO credits already used this month (Billing "
+            "tab of https://marketplace-portal.dataspace.copernicus.eu), or --cap N."
+        )
+        return None
+    limit = min(value for value in limits if value is not None)
+    print(f"This run may spend up to {limit:,.0f} credits.")
+    return limit
 
 
 def default_labels_file() -> Path:
@@ -187,7 +198,8 @@ def format_curve_check(check: CurveCheck) -> str:
     return "\n".join(lines)
 
 
-def _progress(total: int) -> Callable[[TaskResult], None]:
+def download_progress(total: int) -> Callable[[TaskResult], None]:
+    """Prints one line per finished request: its parcel-campaign, pixels, and credits."""
     finished = 0
 
     def show(result: TaskResult) -> None:

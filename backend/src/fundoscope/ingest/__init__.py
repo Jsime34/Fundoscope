@@ -10,6 +10,7 @@ Submodules: `utm` (zones and reprojection), `readers` (file formats), `parcels` 
 from fundoscope.ingest.labels import (
     CROP_CLASSES,
     FALLOW,
+    FIELD,
     MIN_PARCELS_PER_CLASS,
     MODEL_CLASSES,
     TRAINING_SOURCES,
@@ -32,6 +33,7 @@ from fundoscope.ingest.utm import from_utm, to_utm, utm_epsg, zone_label
 __all__ = [
     "CROP_CLASSES",
     "FALLOW",
+    "FIELD",
     "MAX_AREA_HA",
     "MIN_AREA_HA",
     "MIN_PARCELS_PER_CLASS",

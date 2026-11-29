@@ -231,7 +231,7 @@ def model_card(
             "folds": folds,
             "grouped_by": "parcel_id",
             "unit": "parcel-campaign: class with the highest mean probability of its pixels",
-            **_scores(scores),
+            **scores_record(scores),
             "compared": [
                 {"setting": setting, "macro_f1": round(result.scores.macro_f1, 4)}
                 for setting, result in zip(grid, compared, strict=True)
@@ -261,13 +261,14 @@ def season_card(season: dict[int, CrossValidation]) -> list[dict[str, Any]]:
             "months": months,
             "through": MONTHS[months - 1],
             "file": f"{SEASON_DIR}/{season_model_file(months)}",
-            **_scores(result.scores),
+            **scores_record(result.scores),
         }
         for months, result in sorted(season.items())
     ]
 
 
-def _scores(scores: Scores) -> dict[str, Any]:
+def scores_record(scores: Scores) -> dict[str, Any]:
+    """Scores as saved in the model card (and the final test's record), rounded for JSON."""
     return {
         "macro_f1": round(scores.macro_f1, 4),
         "per_class_f1": {name: round(value, 4) for name, value in scores.per_class_f1.items()},

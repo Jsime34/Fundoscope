@@ -2,8 +2,8 @@
 
 Submodules: `checks` (setup checks), `history` (a parcel's history), `plots` (PNG charts),
 `labels` (checks the labeled parcels and downloads their training pixels), `model` (trains
-the crop model), `valley` (counts the crop hectares of a valley), `db` (the PostGIS
-database).
+the crop model and scores it once on the field-verified parcels), `valley` (counts the crop
+hectares of a valley), `db` (the PostGIS database).
 """
 
 import argparse
@@ -14,7 +14,7 @@ from fundoscope.cli.checks import check_cdse, check_db
 from fundoscope.cli.db import run_db_tables, run_db_upgrade
 from fundoscope.cli.history import run_history
 from fundoscope.cli.labels import run_labels_check, run_labels_extract
-from fundoscope.cli.model import run_model_train
+from fundoscope.cli.model import run_model_final_test, run_model_train
 from fundoscope.cli.valley import run_valley_refresh
 from fundoscope.sentinel import ARCHIVE_START
 
@@ -101,6 +101,38 @@ def main(argv: list[str] | None = None) -> int:
     model_train.add_argument(
         "--report", type=Path, default=None, help="also save the report here (docs/eval/rf_cv.md)"
     )
+    final_test = model_sub.add_parser(
+        "final-test",
+        help="score the frozen model once on the field-verified parcels (uses openEO credits "
+        "the first time)",
+    )
+    final_test.add_argument(
+        "file", type=Path, nargs="?", default=None, help="default data/labels/labels.gpkg"
+    )
+    final_test.add_argument(
+        "--models", type=Path, default=None, help="folder of the model files (default models/)"
+    )
+    final_test.add_argument(
+        "--report", type=Path, default=None, help="also save the report here (docs/eval/final.md)"
+    )
+    final_test.add_argument(
+        "--used-credits",
+        type=float,
+        default=None,
+        help="openEO credits already used this month (Billing tab of the openEO Algorithm "
+        "Plaza); the run stops before 80 %% of the month's quota",
+    )
+    final_test.add_argument(
+        "--cap", type=float, default=None, help="spend at most this many credits in this run"
+    )
+    final_test.add_argument(
+        "--dry-run", action="store_true", help="only count what is left to download"
+    )
+    final_test.add_argument(
+        "--again",
+        action="store_true",
+        help="score again even though a result is saved (every scoring is listed in the report)",
+    )
 
     valley = sub.add_parser("valley", help="the valley crop monitor")
     valley_sub = valley.add_subparsers(dest="valley_command", required=True)
@@ -142,6 +174,16 @@ def main(argv: list[str] | None = None) -> int:
         return run_labels_check(args.file)
     if args.command == "valley":
         return run_valley_refresh(args.slug, args.used_credits, args.cap, dry_run=args.dry_run)
+    if args.command == "model" and args.model_command == "final-test":
+        return run_model_final_test(
+            args.file,
+            args.models,
+            args.report,
+            used_credits=args.used_credits,
+            cap=args.cap,
+            dry_run=args.dry_run,
+            again=args.again,
+        )
     if args.command == "model":
         return run_model_train(args.file, args.out, args.report)
     if args.command == "history":

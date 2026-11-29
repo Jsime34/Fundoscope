@@ -121,6 +121,15 @@ uv run fundoscope model train --report ../docs/eval/rf_cv.md
 
 It compares a few Random Forest settings by 5-fold cross-validation grouped by parcel (every fold is scored on parcels the model never saw), refits the best one on all training parcels, and saves `rf_v1.joblib`, `model_card.json`, and the report `rf_cv.md` to `models/` (git-ignored). It takes about a minute per setting. With the chosen setting it then trains the season-to-date models for the valley count: one per campaign length, from August alone to August-June, saved in `models/season/` (about 3 minutes in all). Their scores by month are in the same report. It refuses to train while a label check or an NDVI mismatch is pending. The field-verified parcels are never used here: they are scored once, with the final model. The latest report is [docs/eval/rf_cv.md](docs/eval/rf_cv.md).
 
+Once the model is frozen (in Week 12), score it on the partner's field-verified parcels:
+
+```
+uv run fundoscope model final-test --dry-run
+uv run fundoscope model final-test --used-credits 1200 --report ../docs/eval/final.md
+```
+
+It downloads the labeled campaigns of the field-verified labels (`source = field`; about 7 openEO credits each) into `data/features/field/`, keeping every pixel at least 15 m inside the parcel, and predicts each campaign as the parcel report does. It prints each campaign with the partner's crop and the prediction, then the accuracy with its 95 % interval (Wilson), the F1 per class, and the macro-F1; the report adds the confusion matrix. A campaign still in progress is not scored. The result is saved in `models/final_test.json` with the SHA-256 of the model file. Running the command again only prints the saved result (and rewrites the report from it), and says if the model has changed since; `--again` scores once more, and the report lists every scoring, so the field-verified parcels can't quietly become a tuning set.
+
 Then count the crop hectares of the valley (the Pampa de Majes; its area of interest, drawn in QGIS, is `data/valley/majes/aoi.geojson`):
 
 ```

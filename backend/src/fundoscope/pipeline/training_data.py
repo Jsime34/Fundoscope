@@ -9,6 +9,9 @@ where the first stopped. Every request is logged with its credits in
 
 The files hold no crop: training joins them with the current labels, so correcting a label
 doesn't need a new download.
+
+The final test downloads the field-verified parcels the same way, into its own folder and
+keeping every pixel (`fundoscope.pipeline.final_test`).
 """
 
 from collections import deque
@@ -48,6 +51,9 @@ DONE = "done"
 NO_CLEAR_PIXELS = "no clear pixels"
 TOO_NARROW = "too narrow"
 FAILED = "failed"
+
+# Picks the pixels to save from a campaign's features: (features, "<parcel> <campaign>").
+Sampler = Callable[[pd.DataFrame, str], pd.DataFrame]
 
 
 @dataclass(frozen=True)
@@ -115,13 +121,16 @@ class Extraction:
         return sum(result.status == status for result in self.results)
 
 
-def extraction_tasks(labels: gpd.GeoDataFrame) -> list[Task]:
-    """One task per training label (WGS84 geometry) and campaign, in label order.
+def extraction_tasks(
+    labels: gpd.GeoDataFrame, sources: tuple[str, ...] = TRAINING_SOURCES
+) -> list[Task]:
+    """One task per label of `sources` (WGS84 geometry) and campaign, in label order.
 
-    Expects labels that passed `fundoscope.ingest.check_labels`.
+    Expects labels that passed `fundoscope.ingest.check_labels`. By default, the training
+    labels.
     """
     tasks = []
-    for row in labels[labels["source"].isin(TRAINING_SOURCES)].itertuples(index=False):
+    for row in labels[labels["source"].isin(sources)].itertuples(index=False):
         parcel = validate_parcel([ParcelFeature(None, row.geometry)])
         for year in range(parse_campaign(row.from_campaign), parse_campaign(row.to_campaign) + 1):
             campaign = campaign_of(date(year, 8, 1))
@@ -159,10 +168,12 @@ def extract_training_data(
     fetch: CompositeFetcher = fetch_monthly_composites,
     on_result: Callable[[TaskResult], None] | None = None,
     workers: int = WORKERS,
+    sample: Sampler = training_sample,
 ) -> Extraction:
     """Download and save the training pixels of every pending task, within `budget`.
 
     Runs `workers` requests at a time. Failed tasks are logged and retried by the next run.
+    `sample` picks the pixels saved per task: by default up to 50.
     """
     (out_dir / "pixels").mkdir(parents=True, exist_ok=True)
     todo = deque(pending(tasks, out_dir))
@@ -188,7 +199,7 @@ def extract_training_data(
                 if hold is None:
                     stopped_at_cap = True
                     break
-                running[pool.submit(_extract, todo.popleft(), fetch, out_dir)] = hold
+                running[pool.submit(_extract, todo.popleft(), fetch, out_dir, sample)] = hold
             if not running:
                 break
             finished, _ = wait(running, return_when=FIRST_COMPLETED)
@@ -209,7 +220,7 @@ def too_narrow(task: Task) -> bool:
     return task.geometry_utm.buffer(-INTERIOR_BUFFER_M).area < PIXEL_AREA_M2
 
 
-def _extract(task: Task, fetch: CompositeFetcher, out_dir: Path) -> TaskResult:
+def _extract(task: Task, fetch: CompositeFetcher, out_dir: Path, sample: Sampler) -> TaskResult:
     start, end = campaign_bounds(task.campaign)
     try:
         composites = fetch(task.geometry_utm, task.epsg, start, end, bands=COMPOSITE_BANDS)
@@ -221,10 +232,10 @@ def _extract(task: Task, fetch: CompositeFetcher, out_dir: Path) -> TaskResult:
         features = pixel_features(stack)
     except FeatureError as exc:
         return TaskResult(task, FAILED, 0, composites.credits, str(exc))
-    sample = training_sample(features, f"{task.parcel_id} {task.campaign}")
-    _save(sample, task, out_dir / "pixels" / task.file_name)
-    status = DONE if len(sample) else NO_CLEAR_PIXELS
-    return TaskResult(task, status, len(sample), composites.credits)
+    kept = sample(features, f"{task.parcel_id} {task.campaign}")
+    _save(kept, task, out_dir / "pixels" / task.file_name)
+    status = DONE if len(kept) else NO_CLEAR_PIXELS
+    return TaskResult(task, status, len(kept), composites.credits)
 
 
 def _save(sample: pd.DataFrame, task: Task, path: Path) -> None:
