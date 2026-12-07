@@ -7,7 +7,9 @@ Submodules: `features` (the 150 features of a pixel and campaign, or fewer for i
 first months), `label_curves` (compares
 every label with its NDVI curve before training), `train_rf` (grouped cross-validation and the
 final Random Forest), `evaluate` (macro-F1, F1 per class, confusion matrix), `predict` (the
-crop of a parcel's campaign).
+crop of a parcel's campaign), `compare` (any model scored and timed on the same folds, FR-16),
+and `transformer` (the temporal Transformer of FR-16). `transformer` needs PyTorch, an
+optional dependency group, so it isn't imported here.
 """
 
 from fundoscope.ml.evaluate import (

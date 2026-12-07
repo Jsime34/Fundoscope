@@ -44,6 +44,17 @@ dev = [
     "import-linter>=2.1",
     "pytest-cov>=5",
 ]
+# Only for the Transformer comparison (FR-16): `uv run --group transformer fundoscope model
+# compare`. Not installed by default nor in the Docker image; the CPU build is enough.
+transformer = ["torch>=2.5"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

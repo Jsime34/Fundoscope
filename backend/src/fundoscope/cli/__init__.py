@@ -14,7 +14,7 @@ from fundoscope.cli.checks import check_cdse, check_db
 from fundoscope.cli.db import run_db_tables, run_db_upgrade
 from fundoscope.cli.history import run_history
 from fundoscope.cli.labels import run_labels_check, run_labels_extract
-from fundoscope.cli.model import run_model_final_test, run_model_train
+from fundoscope.cli.model import run_model_compare, run_model_final_test, run_model_train
 from fundoscope.cli.valley import run_valley_refresh
 from fundoscope.sentinel import ARCHIVE_START
 
@@ -133,6 +133,26 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="score again even though a result is saved (every scoring is listed in the report)",
     )
+    compare = model_sub.add_parser(
+        "compare",
+        help="cross-validate the Random Forest against a temporal Transformer on the same "
+        "folds (FR-16; needs `uv run --group transformer`)",
+    )
+    compare.add_argument(
+        "file", type=Path, nargs="?", default=None, help="default data/labels/labels.gpkg"
+    )
+    compare.add_argument(
+        "--models", type=Path, default=None, help="folder of the model files (default models/)"
+    )
+    compare.add_argument(
+        "--report",
+        type=Path,
+        default=None,
+        help="also save the comparison here (docs/eval/model_comparison.md)",
+    )
+    compare.add_argument(
+        "--seeds", type=int, default=None, help="times each model is trained (default 3)"
+    )
 
     valley = sub.add_parser("valley", help="the valley crop monitor")
     valley_sub = valley.add_subparsers(dest="valley_command", required=True)
@@ -184,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
             again=args.again,
         )
+    if args.command == "model" and args.model_command == "compare":
+        return run_model_compare(args.file, args.models, args.report, seeds=args.seeds)
     if args.command == "model":
         return run_model_train(args.file, args.out, args.report)
     if args.command == "history":

@@ -149,6 +149,14 @@ uv run fundoscope model final-test --used-credits 1200 --report ../docs/eval/fin
 
 It downloads the labeled campaigns of the field-verified labels (`source = field`; about 7 openEO credits each) into `data/features/field/`, keeping every pixel at least 15 m inside the parcel, and predicts each campaign as the parcel report does. It prints each campaign with the partner's crop and the prediction, then the accuracy with its 95 % interval (Wilson), the F1 per class, and the macro-F1; the report adds the confusion matrix. A campaign still in progress is not scored. The result is saved in `models/final_test.json` with the SHA-256 of the model file. Running the command again only prints the saved result (and rewrites the report from it), and says if the model has changed since; `--again` scores once more, and the report lists every scoring, so the field-verified parcels can't quietly become a tuning set.
 
+To compare the Random Forest with a lightweight temporal Transformer (FR-16):
+
+```
+uv run --group transformer fundoscope model compare --report ../docs/eval/model_comparison.md
+```
+
+It cross-validates both models on the training pixels of the saved model (checked against the fingerprint in its model card) with the same grouped folds, three times each with different seeds, and prints the macro-F1, the F1 per class, the training time per fold, the prediction time per 1,000 pixels, and the size of each. The forest stays the crop model unless the Transformer's macro-F1 is at least 0.03 higher. It runs on the CPU in about 10 minutes on a 24-core laptop, almost all of it training the Transformer (15 times, about 40 s each); no GPU is needed. PyTorch (its CPU build, about 200 MB) is an optional dependency group: `--group transformer` installs it on first use, a plain `uv sync` removes it again, and the Docker image doesn't include it. The latest comparison is [docs/eval/model_comparison.md](docs/eval/model_comparison.md).
+
 Then count the crop hectares of the valley (the Pampa de Majes; its area of interest, drawn in QGIS, is `data/valley/majes/aoi.geojson`):
 
 ```

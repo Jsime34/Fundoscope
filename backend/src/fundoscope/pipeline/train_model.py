@@ -246,12 +246,18 @@ def model_card(
             "parcels_per_source": _counts(used["source"]),
             "parcels_per_region": _counts(used["region"]),
             "reviewed_ndvi_mismatches": reviewed_mismatches,
-            "sha256": hashlib.sha256(
-                pd.util.hash_pandas_object(table, index=False).to_numpy().tobytes()
-            ).hexdigest(),
+            "sha256": table_fingerprint(table),
         },
         "field_verified_parcels": "not used: kept for one final test with the frozen model",
     }
+
+
+def table_fingerprint(table: pd.DataFrame) -> str:
+    """A SHA-256 of a training table's rows, saved in the model card: the same pixels, labels,
+    and features give the same fingerprint."""
+    return hashlib.sha256(
+        pd.util.hash_pandas_object(table, index=False).to_numpy().tobytes()
+    ).hexdigest()
 
 
 def season_card(season: dict[int, CrossValidation]) -> list[dict[str, Any]]:

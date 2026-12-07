@@ -1,8 +1,9 @@
-"""`fundoscope model train` and `model final-test`: the crop model (FR-06).
+"""`fundoscope model train`, `model final-test`, and `model compare`: the crop model (FR-06).
 
 `train` trains the crop model on the labeled parcels, and the season-to-date models used by
 the valley count (FR-14). `final-test` scores the frozen model once on the partner's
-field-verified parcels.
+field-verified parcels. `compare` cross-validates the Random Forest against a temporal
+Transformer on the same folds (FR-16); it needs PyTorch (`uv run --group transformer`).
 """
 
 from datetime import date, datetime
@@ -40,6 +41,7 @@ from fundoscope.pipeline import (
     format_cv_report,
     format_final_report,
     load_final_test,
+    load_model_card,
     model_fingerprint,
     plan_final_test,
     score_final_test,
@@ -179,6 +181,67 @@ def run_model_final_test(
     print(format_final_test(record))
     print(f"Saved in {models / RECORD_FILE}.")
     _write_report(record, report)
+    return 0
+
+
+def run_model_compare(
+    file: Path | None,
+    models: Path | None = None,
+    report: Path | None = None,
+    *,
+    seeds: int | None = None,
+    features: Path | None = None,
+) -> int:
+    """Cross-validate the forest and the Transformer on the same folds. Returns the exit code.
+
+    The forest uses the saved model's settings. `report`, if given, receives the Markdown
+    comparison (for docs/eval/model_comparison.md).
+    """
+    try:
+        from fundoscope.pipeline.compare_models import (
+            SEEDS,
+            compare_crop_models,
+            format_comparison,
+        )
+    except ModuleNotFoundError as exc:
+        if exc.name != "torch":
+            raise
+        print(
+            "The comparison needs PyTorch, which isn't installed by default: run it with "
+            "`uv run --group transformer fundoscope model compare`."
+        )
+        return 1
+    models = models or default_models_dir()
+    card = load_model_card(models)
+    if card is None:
+        print(f"No trained model in {models}: run `fundoscope model train` first.")
+        return 1
+    seeds = seeds or SEEDS
+    print(
+        f"Cross-validating the Random Forest and the Transformer {seeds} times each on the "
+        f"same {N_FOLDS} folds (a few minutes)..."
+    )
+    try:
+        labels = read_labels(file or default_labels_file())
+        comparison = compare_crop_models(
+            labels,
+            features or default_features_dir(),
+            card["settings"],
+            fingerprint=card["data"]["sha256"],
+            seeds=seeds,
+            on_run=lambda name, seed, run: print(
+                f"  {name}, seed {seed}: macro-F1 {run.result.scores.macro_f1:.3f}"
+            ),
+        )
+    except (LabelError, TrainingError) as exc:
+        print(str(exc))
+        return 1
+    text = format_comparison(comparison)
+    print(text)
+    if report:
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(text, encoding="utf-8")
+        print(f"Report saved to {report}.")
     return 0
 
 

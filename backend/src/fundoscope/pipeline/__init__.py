@@ -9,6 +9,8 @@ update, and reopen parcels, FR-02), `jobs` (analyses as background jobs, FR-13),
 `training_data` (labels -> training pixels, within the quota), `train_model` (training
 pixels -> saved crop model and season-to-date models, model card, and cross-validation
 report), `final_test` (the frozen model scored once on the field-verified parcels),
+`compare_models` (the forest against a temporal Transformer, FR-16; needs PyTorch, so it isn't
+imported here),
 `valley_refresh` (the valley's new composites -> hectares per crop class, FR-14),
 `valley_store` (a counted valley's files, and `CountedValleys`: the files with the counts
 in PostGIS), `neighbors` (a parcel against the farmland around it, from a counted valley's
@@ -37,6 +39,7 @@ from fundoscope.pipeline.train_model import (
     TrainedModel,
     format_cv_report,
     load_crop_model,
+    load_model_card,
     season_model_file,
     train_crop_model,
 )
@@ -91,6 +94,7 @@ __all__ = [
     "format_cv_report",
     "format_final_report",
     "load_crop_model",
+    "load_model_card",
     "load_final_test",
     "load_training_pixels",
     "load_valley",
