@@ -27,6 +27,14 @@ const COLORS = {
 const DAY = 86_400_000;
 const MARGIN = { top: 26, right: 14, bottom: 0, left: -10 };
 const Y_AXIS_WIDTH = 44;
+export const CHART_HEIGHT = 340;
+export const LEGEND_HEIGHT = 30; // room for the legend under the plot
+// The legend's entries (also drawn in the PDF, which leaves out the chart's HTML legend).
+export const SERIES = {
+  dots: { name: "Clear satellite date (NDVI)", color: COLORS.ndviDots },
+  ndvi: { name: "NDVI, cleaned (green leaves)", color: COLORS.ndvi },
+  ndwi: { name: "NDWI, cleaned (canopy water)", color: COLORS.ndwi },
+};
 
 // A campaign band's label for the room it has on screen: "2018/19", "18/19" on a phone, or
 // none (the year ticks below still say where it is).
@@ -57,9 +65,11 @@ function ChartTooltip({ active, payload, label }) {
 }
 
 // NDVI and NDWI over time: clear satellite dates as dots, the cleaned curves as lines,
-// and the agricultural campaigns (Aug-Jul) as alternating bands.
-export default function NdviChart({ series, observations, campaigns }) {
-  const [width, setWidth] = useState(0);
+// and the agricultural campaigns (Aug-Jul) as alternating bands. It fills the width of its
+// card; `fixedWidth` (px) draws it at that width instead, as the PDF does.
+export default function NdviChart({ series, observations, campaigns, fixedWidth }) {
+  const [measured, setWidth] = useState(0);
+  const width = fixedWidth ?? measured;
   const line = series.map((p) => ({ t: toTime(p.date), ndvi: p.ndvi, ndwi: p.ndwi }));
   const dots = observations.map((p) => ({ t: toTime(p.date), clear: p.ndvi }));
   if (line.length === 0) return <p className="hint">No clear satellite images to plot.</p>;
@@ -85,9 +95,9 @@ export default function NdviChart({ series, observations, campaigns }) {
   const yTicks = [];
   for (let v = yMin; v <= 1.0001; v += 0.2) yTicks.push(Math.round(v * 10) / 10);
 
-  return (
-    <ResponsiveContainer width="100%" height={340} onResize={(w) => setWidth(w)}>
-      <ComposedChart data={line} margin={MARGIN}>
+  const size = fixedWidth ? { width: fixedWidth, height: CHART_HEIGHT } : {};
+  const chart = (
+    <ComposedChart data={line} margin={MARGIN} {...size}>
         {bands.map((b) => (
           <ReferenceArea
             key={b.key}
@@ -123,9 +133,9 @@ export default function NdviChart({ series, observations, campaigns }) {
           width={Y_AXIS_WIDTH}
         />
         <Tooltip content={<ChartTooltip />} cursor={{ stroke: COLORS.axis }} />
-        <Legend verticalAlign="bottom" height={30} iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
+        <Legend verticalAlign="bottom" height={LEGEND_HEIGHT} iconSize={10} wrapperStyle={{ fontSize: 12.5 }} />
         <Scatter
-          name="Clear satellite date (NDVI)"
+          name={SERIES.dots.name}
           data={dots}
           dataKey="clear"
           fill={COLORS.ndviDots}
@@ -133,7 +143,7 @@ export default function NdviChart({ series, observations, campaigns }) {
           isAnimationActive={false}
         />
         <Line
-          name="NDVI, cleaned (green leaves)"
+          name={SERIES.ndvi.name}
           dataKey="ndvi"
           stroke={COLORS.ndvi}
           strokeWidth={2}
@@ -142,7 +152,7 @@ export default function NdviChart({ series, observations, campaigns }) {
           isAnimationActive={false}
         />
         <Line
-          name="NDWI, cleaned (canopy water)"
+          name={SERIES.ndwi.name}
           dataKey="ndwi"
           stroke={COLORS.ndwi}
           strokeWidth={2}
@@ -151,6 +161,11 @@ export default function NdviChart({ series, observations, campaigns }) {
           isAnimationActive={false}
         />
       </ComposedChart>
+  );
+  if (fixedWidth) return chart;
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT} onResize={(w) => setWidth(w)}>
+      {chart}
     </ResponsiveContainer>
   );
 }

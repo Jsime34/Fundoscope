@@ -92,3 +92,38 @@ To repeat it by hand: open `/valle/majes` in Chrome, open DevTools → Network, 
 cache", choose "Fast 4G" in the throttling menu, reload, and read "Finish" at the bottom of the
 Network panel once the map has drawn. On a deployed server, the distance to the server adds to
 each request; the throttling already adds 165 ms to each.
+
+## FR-19: the report as a PDF
+
+The measure: one click downloads, in 10 seconds or less, a PDF with the map, the NDVI chart, the
+campaign table, the crop of each campaign, the flags with their evidence, the disclaimer, and the
+attribution, and every value in the PDF matches the web report.
+
+Checked on 2026-12-07 with the production build served by the API, in headless Chrome 158 and
+Edge 158 driven by a script: open the stored report of ARE-0001 (the demo parcel), wait for the
+map to draw, click **Download PDF**, and time the click until the file is saved. The script then
+reads every value the page shows (summary, crop of each campaign with its confidence and flags,
+each campaign row, each flag's message and evidence, each neighbor row, and the footer) and looks
+for it in the PDF's text.
+
+| Run | Click to file | PDF | Values of the page found in the PDF |
+|---|---:|---|---:|
+| Chrome, desktop 1280 px | 0.99 s | 2 pages, 0.30 MB | 45 of 45 |
+| Chrome, phone 375 px | 0.92 s | 2 pages, 0.33 MB | 45 of 45 |
+| Chrome, desktop, Fast 4G throttling | 1.17 s | same | — |
+| Chrome, phone, Fast 4G throttling | 1.23 s | same | — |
+| Edge, desktop 1280 px | 0.97 s | 2 pages, 0.30 MB | 45 of 45 |
+| Chrome, desktop, with five test flags | 0.91 s | 3 pages | 77 of 77 |
+
+**Result: passed.** ARE-0001 has no flags, so the flags section was also checked with five test
+flags (abandonment, perennial removed, unusual campaign, underperforming, low data) put into the
+report the browser received; each came out with its message and every value behind it. The
+first export also downloads the PDF code (0.14 MB compressed), which the Fast 4G runs include.
+
+The PDF is built in the browser from the report on screen: its texts come from the same functions
+as the page's, the map is a picture of the map as it is shown (the neighbor ring too, when it is
+on), and the NDVI chart is drawn again at a fixed width, so a PDF made on a phone looks the same.
+The badge "stored: nothing new downloaded" next to the cost is not in the PDF: it describes the
+visit, not the parcel. Firefox is not installed on this computer, so the export in Firefox is
+left to the manual browser check.
+

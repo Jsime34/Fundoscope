@@ -10,7 +10,7 @@ Fundoscope will turn usable Copernicus satellite data into: A live crop count fo
 
 ## Stack
 
-Python 3.12 · FastAPI · PostgreSQL + PostGIS · GeoPandas / Shapely / pyproj · Copernicus Data Space Ecosystem (Sentinel Hub Statistical API, openEO) · scikit-learn / PyTorch · React + Vite + MapLibre GL JS · Docker · Google Cloud Run
+Python 3.12 · FastAPI · PostgreSQL + PostGIS · GeoPandas / Shapely / pyproj · Copernicus Data Space Ecosystem (Sentinel Hub Statistical API, openEO) · scikit-learn / PyTorch · React + Vite + MapLibre GL JS + Recharts + jsPDF · Docker · Google Cloud Run
 
 ## Repository layout
 
@@ -93,6 +93,8 @@ docker compose down          # stops both; the database keeps its data in a Dock
 ### Web app
 
 With the database, the API, and the web app running (setup steps 2, 4, and 5), open http://localhost:5180 and drop a KML, KMZ, or GeoJSON parcel. The analysis runs on the server as a background job, and the page shows its progress. The first run downloads the parcel's history from Copernicus (about a minute and a half for a small parcel) and stores the parcel, its daily statistics, and its campaign results in PostGIS. Dropping the same outline again (in any file format) downloads only the dates since the last analysis, and a stored parcel can be reopened from the list on the start page with no satellite request at all. The data survive restarting the whole stack. The page shows the parcel on satellite imagery, the predicted crop of each campaign with the model's confidence (colored as on the valley map), the NDVI and NDWI curves since 2018, the campaign table with the % of the area actively farmed, and the flags, each with a "Why?" that lists its values, thresholds, and clear satellite dates. For a parcel inside the Pampa de Majes (once the valley is counted, below), it also compares the current campaign and the two before it with the farmland 50 m to 2 km around the parcel: each campaign's mean NDVI gets a band among its neighbors (below p10 to above p90), below p10 is flagged "underperforming", and the ring can be shown on the map. The comparison reads the valley's saved composites, so it costs nothing; outside the Pampa the page says it is only available there.
+
+**Download PDF** (under the parcel's summary) saves the report as a PDF in about a second: the map as it is shown (with a scale bar), the crop of each campaign, the NDVI chart, the campaign table, the flags with their values, the neighbor comparison, and the attribution and disclaimer on every page. It is built in the browser from the report on screen, with the same texts, so every value matches the page; the PDF code loads only on the first click.
 
 The same steps work through the API (try them at http://localhost:8020/docs): `POST /api/parcels` stores a parcel file and returns its id (422 with the reason for an unusable file, 413 over 5 MB); `POST /api/parcels/{id}/analyses` queues an analysis and answers at once with a job; `GET /api/jobs/{id}` shows the job going from `queued` to `running` (progress 0 to 100, with what it is doing) to `done` or `failed` (with the reason in plain language, e.g. when Copernicus is down); and `GET /api/parcels/{id}/history` returns the report, whose cost adds up all the parcel's analyses. The worker runs one analysis at a time inside the API process.
 

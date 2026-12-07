@@ -52,18 +52,27 @@ function clearDates(label, campaigns, observations) {
   return `${campaign.n_obs}, from ${shortDate(days[0])} to ${shortDate(days.at(-1))}`;
 }
 
+export const NO_FLAGS = "No flags: nothing unusual in this parcel's own history.";
+
+// A flag's evidence as [name, value] texts, in the order shown (also in the PDF): the values
+// behind it, then its clear satellite dates.
+export function flagFacts(flag, campaigns = [], observations = []) {
+  const dates = clearDates(flag.campaign, campaigns, observations) ?? flag.evidence.clear_dates;
+  const facts = Object.entries(flag.evidence).filter(([key]) => key !== "clear_dates");
+  if (dates != null) facts.push(["clear_dates", dates]); // last, with the first and last date
+  return facts.map(([key, raw]) => [NAMES[key] ?? key, value(key, raw)]);
+}
+
 // Flags on the parcel's own history (abandonment, crop change, unusual campaign, low data)
 // and against its neighbors (underperforming), each with a "Why?" that shows the values.
 export default function FlagsPanel({ flags, campaigns = [], observations = [] }) {
   if (!flags.length) {
-    return <p className="hint">No flags: nothing unusual in this parcel's own history.</p>;
+    return <p className="hint">{NO_FLAGS}</p>;
   }
   return (
     <ul className="flags">
       {flags.map((flag) => {
-        const dates = clearDates(flag.campaign, campaigns, observations) ?? flag.evidence.clear_dates;
-        const facts = Object.entries(flag.evidence).filter(([key]) => key !== "clear_dates");
-        if (dates != null) facts.push(["clear_dates", dates]); // last, with the first and last date
+        const facts = flagFacts(flag, campaigns, observations);
         return (
           <li key={`${flag.campaign}-${flag.kind}`} className={flag.kind === "low data" ? "flag minor" : "flag"}>
             <span className="flag-campaign">{flag.campaign}</span>
@@ -72,10 +81,10 @@ export default function FlagsPanel({ flags, campaigns = [], observations = [] })
               <details>
                 <summary>Why?</summary>
                 <dl className="facts">
-                  {facts.map(([key, raw]) => (
-                    <Fragment key={key}>
-                      <dt>{NAMES[key] ?? key}</dt>
-                      <dd>{value(key, raw)}</dd>
+                  {facts.map(([name, text]) => (
+                    <Fragment key={name}>
+                      <dt>{name}</dt>
+                      <dd>{text}</dd>
                     </Fragment>
                   ))}
                 </dl>

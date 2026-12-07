@@ -18,8 +18,17 @@ function scale(bands) {
   return (value) => `${((value - (low - pad)) / (high - low + 2 * pad)) * 100}%`;
 }
 
-function label(band) {
+export const NEIGHBORS_HINT =
+  "Mean NDVI of the parcel against the farmland 50 m to 2 km around it, from the valley's " +
+  "monthly composites. Light bar: the middle 80 % of the neighbors; darker bar: the middle " +
+  "50 %; tick: the median neighbor; dot: this parcel.";
+
+export function bandLabel(band) {
   return band.months === 12 ? band.campaign : `${band.campaign} (${band.months} months so far)`;
+}
+
+export function bandText(band) {
+  return BAND_TEXT[band.band] ?? band.band;
 }
 
 export default function NeighborsPanel({ neighbors }) {
@@ -32,17 +41,13 @@ export default function NeighborsPanel({ neighbors }) {
   const at = scale(neighbors.bands);
   return (
     <>
-      <p className="hint">
-        Mean NDVI of the parcel against the farmland 50 m to 2 km around it, from the valley's
-        monthly composites. Light bar: the middle 80 % of the neighbors; darker bar: the middle
-        50 %; tick: the median neighbor; dot: this parcel.
-      </p>
+      <p className="hint">{NEIGHBORS_HINT}</p>
       <ul className="neighbor-rows">
         {neighbors.bands.map((band) => (
           <li key={band.campaign} className="neighbor-row">
-            <span className="neighbor-campaign">{label(band)}</span>
+            <span className="neighbor-campaign">{bandLabel(band)}</span>
             <span className="neighbor-text">
-              {BAND_TEXT[band.band] ?? band.band}
+              {bandText(band)}
               {band.underperforming && <span className="badge partial">Underperforming</span>}
             </span>
             <span

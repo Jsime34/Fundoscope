@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { fetchStoredHistory, startAnalysis, uploadParcel, waitForJob } from "./api";
 import CampaignTable from "./components/CampaignTable";
@@ -10,6 +10,8 @@ import ParcelMap from "./components/ParcelMap";
 import StoredParcels from "./components/StoredParcels";
 import SummaryCard from "./components/SummaryCard";
 import UploadPanel from "./components/UploadPanel";
+import PdfButton from "./report/PdfButton";
+import { ATTRIBUTION, CHART_HINT, DISCLAIMER, SECTIONS } from "./report/text";
 
 function useElapsedSeconds(running) {
   const [seconds, setSeconds] = useState(0);
@@ -65,6 +67,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
   const seconds = useElapsedSeconds(state === "loading");
+  const mapRef = useRef(null); // the parcel map, for the PDF's picture of it
 
   async function load(name, firstStep, request) {
     setFileName(name);
@@ -127,7 +130,9 @@ export default function App() {
         <main className="grid">
           <div className="grid top">
             <div className="stack">
-              <SummaryCard result={result} run={run} />
+              <SummaryCard result={result} run={run}>
+                <PdfButton result={result} mapRef={mapRef} />
+              </SummaryCard>
               <div className="card">
                 <UploadPanel onFile={analyze} busy={busy} />
                 {status}
@@ -139,19 +144,20 @@ export default function App() {
                 geometry={result.parcel.geometry}
                 bounds={result.parcel.bounds}
                 ring={result.neighbors?.ring ?? null}
+                mapRef={mapRef}
               />
             </div>
           </div>
 
           <div className="card">
-            <h2>Crop by campaign</h2>
+            <h2>{SECTIONS.crops}</h2>
             <CropTimeline campaigns={result.campaigns} flags={result.flags ?? []} />
           </div>
 
           <div className="card">
             <div className="chart-head">
-              <h2>Vegetation (NDVI) and canopy water (NDWI) since 2018</h2>
-              <span className="hint">Shaded bands: agricultural campaigns, August to July</span>
+              <h2>{SECTIONS.chart}</h2>
+              <span className="hint">{CHART_HINT}</span>
             </div>
             <NdviChart
               series={result.series}
@@ -161,13 +167,13 @@ export default function App() {
           </div>
 
           <div className="card">
-            <h2>Campaign by campaign</h2>
+            <h2>{SECTIONS.campaigns}</h2>
             <CampaignTable campaigns={result.campaigns} />
           </div>
 
           <div className="grid pair">
             <div className="card" id="flags">
-              <h2>Flags</h2>
+              <h2>{SECTIONS.flags}</h2>
               <FlagsPanel
                 flags={result.flags ?? []}
                 campaigns={result.campaigns}
@@ -176,7 +182,7 @@ export default function App() {
             </div>
 
             <div className="card">
-              <h2>Compared with the farmland around it</h2>
+              <h2>{SECTIONS.neighbors}</h2>
               <NeighborsPanel neighbors={result.neighbors ?? null} />
             </div>
           </div>
@@ -184,9 +190,7 @@ export default function App() {
       )}
 
       <footer className="footer">
-        Contains modified Copernicus Sentinel data, processed through the Copernicus Data Space
-        Ecosystem. Basemap imagery © Esri, Maxar, Earthstar Geographics. Fundoscope is a screening
-        tool, not a legal or agronomic appraisal.
+        {ATTRIBUTION} {DISCLAIMER}
       </footer>
     </div>
   );

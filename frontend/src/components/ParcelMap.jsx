@@ -4,8 +4,9 @@ import { Map as MapLibreMap, NavigationControl, ScaleControl } from "maplibre-gl
 import { useEffect, useRef, useState } from "react";
 
 import { imageryStyle, MAX_ZOOM } from "../basemap";
+import { MAP_ATTRIBUTION } from "../report/text";
 
-const STYLE = imageryStyle("Imagery © Esri, Maxar, Earthstar Geographics");
+const STYLE = imageryStyle(MAP_ATTRIBUTION);
 
 const RING_LAYERS = ["ring-fill", "ring-line"];
 
@@ -18,7 +19,8 @@ function boundsOf(polygon) {
 
 // Satellite basemap with the parcel outline and, inside the pilot area, the 50 m-2 km neighbor
 // ring (FR-11), which can be shown and hidden. Re-created for each parcel (the parent sets `key`).
-export default function ParcelMap({ geometry, bounds, ring }) {
+// `mapRef`, if given, receives the map, so the PDF can take a picture of it (FR-19).
+export default function ParcelMap({ geometry, bounds, ring, mapRef: outside }) {
   const container = useRef(null);
   const mapRef = useRef(null);
   const [showRing, setShowRing] = useState(false);
@@ -30,6 +32,8 @@ export default function ParcelMap({ geometry, bounds, ring }) {
       bounds,
       fitBoundsOptions: { padding: 60, maxZoom: 17 },
       maxZoom: MAX_ZOOM,
+      // Keep the last frame readable, for the PDF's picture of the map.
+      canvasContextAttributes: { preserveDrawingBuffer: true },
     });
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
@@ -66,8 +70,12 @@ export default function ParcelMap({ geometry, bounds, ring }) {
       });
     });
     mapRef.current = map;
-    return () => map.remove();
-  }, [geometry, bounds, ring]);
+    if (outside) outside.current = map;
+    return () => {
+      if (outside) outside.current = null;
+      map.remove();
+    };
+  }, [geometry, bounds, ring, outside]);
 
   useEffect(() => {
     const map = mapRef.current;

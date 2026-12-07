@@ -33,25 +33,48 @@ export function cropName(name) {
   return capitalize(name.replace("/", " / "));
 }
 
-function Crop({ campaign }) {
+export const CROP_HINT =
+  "The crop model's prediction for each campaign (August to July). The confidence is the " +
+  `crop's average probability over the parcel's pixels; below ${percent(UNSURE)} it is marked ` +
+  "uncertain. Colors match the valley crop map.";
+
+// What a campaign's tile says (also in the PDF): the crop, or why there is none, and how sure.
+export function cropText(campaign) {
   if (!campaign.crop) {
-    return (
-      <span className="tile-none">
-        {campaign.complete ? "Not predicted" : "Too early to tell: predicted when the campaign ends"}
-      </span>
-    );
+    const crop = campaign.complete
+      ? "Not predicted"
+      : "Too early to tell: predicted when the campaign ends";
+    return { crop, confidence: null };
   }
   const unsure = campaign.crop_confidence < UNSURE;
+  return {
+    crop: cropName(campaign.crop),
+    confidence: `confidence ${percent(campaign.crop_confidence)}${unsure ? " · uncertain" : ""}`,
+  };
+}
+
+// A campaign's flag names, most serious first ("Possible abandonment", "Crop change").
+export function campaignFlags(flags, label) {
+  return flags
+    .filter((f) => f.campaign === label)
+    .toSorted((a, b) => rank(a) - rank(b))
+    .map((f) => capitalize(f.kind));
+}
+
+export function campaignLabel(campaign) {
+  return `${campaign.campaign}${campaign.complete ? "" : " · in progress"}`;
+}
+
+function Crop({ campaign }) {
+  const text = cropText(campaign);
+  if (!campaign.crop) return <span className="tile-none">{text.crop}</span>;
   return (
     <>
       <span className="tile-crop">
         <span className="swatch" style={{ background: campaign.crop_color ?? "var(--muted)" }} />
-        {cropName(campaign.crop)}
+        {text.crop}
       </span>
-      <span className="tile-confidence">
-        confidence {percent(campaign.crop_confidence)}
-        {unsure && " · uncertain"}
-      </span>
+      <span className="tile-confidence">{text.confidence}</span>
     </>
   );
 }
@@ -61,34 +84,24 @@ export default function CropTimeline({ campaigns, flags }) {
   const complete = campaigns.some((c) => c.complete);
   return (
     <>
-      <p className="hint">
-        The crop model's prediction for each campaign (August to July). The confidence is the
-        crop's average probability over the parcel's pixels; below {percent(UNSURE)} it is marked
-        uncertain. Colors match the valley crop map.
-      </p>
+      <p className="hint">{CROP_HINT}</p>
       {complete && !predicted && (
         <p className="note">The server has no crop model loaded, so no crop was predicted.</p>
       )}
       <ol className="timeline">
         {campaigns.map((campaign) => {
           const own = flags.filter((f) => f.campaign === campaign.campaign);
+          const names = campaignFlags(flags, campaign.campaign);
           const flagged = own.some((f) => !MINOR_FLAGS.has(f.kind));
           const classes = ["tile", campaign.complete ? "" : "partial", flagged ? "flagged" : ""];
           return (
             <li key={campaign.campaign} className={classes.join(" ").trim()}>
-              <span className="tile-campaign">
-                {campaign.campaign}
-                {!campaign.complete && " · in progress"}
-              </span>
+              <span className="tile-campaign">{campaignLabel(campaign)}</span>
               <Crop campaign={campaign} />
-              {own.length > 0 && (
-                <a
-                  className="tile-flags"
-                  href="#flags"
-                  title={own.map((f) => capitalize(f.kind)).join(", ")}
-                >
-                  {capitalize(own.toSorted((a, b) => rank(a) - rank(b))[0].kind)}
-                  {own.length > 1 && ` +${own.length - 1} more`}
+              {names.length > 0 && (
+                <a className="tile-flags" href="#flags" title={names.join(", ")}>
+                  {names[0]}
+                  {names.length > 1 && ` +${names.length - 1} more`}
                 </a>
               )}
             </li>
