@@ -71,6 +71,17 @@ the map has drawn it.
 **Result: passed.** The slowest load drew the whole map in 2.67 s. Without throttling, the same
 page completes in 1.0 s on a phone.
 
+Repeated on 2026-12-02 with the demo's Docker stack (`docker compose up`: the API serves the
+built page, compressed), the same way, three loads per screen size:
+
+| Screen | Numbers on screen | Map complete | Downloaded |
+|---|---:|---:|---:|
+| Phone, 375 px | 0.96–0.97 s | 2.36–2.37 s | 0.68 MB in 20 requests |
+| Desktop, 1280 px | 0.96–0.99 s | 2.58–2.84 s | 0.74 MB in 23 requests |
+
+Also passed; the slowest map took 2.84 s. In the same stack, the stored report of the demo
+parcel (with its neighbor comparison) answered in 0.5 to 0.9 s.
+
 Where the time goes on a phone: the page and the app code (0.07 MB) arrive by 0.5 s; the
 dashboard's own code and the counts (6 kB) put the numbers on screen at 0.95 s; the map library
 (0.28 MB, plus its 0.14 MB worker) follows, then 6 basemap tiles (0.09 MB) and the two overlay

@@ -1,5 +1,9 @@
 name: fundoscope
 
+# `docker compose up -d` runs everything: the PostGIS database and the app (API, job worker,
+# and web app at http://localhost:8080). `docker compose up -d db` starts only the database,
+# for development (the API and the web app then run with uv and npm).
+
 services:
   db:
     image: postgis/postgis:16-3.4
@@ -18,6 +22,34 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: fundoscope-app
+    container_name: fundoscope_app
+    # The Copernicus credentials, read when the container starts; never baked into the image.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside compose the database is "db" on its own port, not localhost:5433.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fundoscope}:${POSTGRES_PASSWORD:-fundoscope}@db:5432/${POSTGRES_DB:-fundoscope}
+    ports:
+      - "${APP_PORT:-8080}:8020"
+    volumes:
+      # Labels, downloaded pixels, the valley's images, and the trained models stay on the host.
+      - ./data:/app/data
+      - ./models:/app/models
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8020/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
     restart: unless-stopped
 
 volumes:

@@ -56,3 +56,10 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the app image (the local delivery runs it with docker compose)
+        run: docker build -t fundoscope-app .

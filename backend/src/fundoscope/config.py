@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     quota_pu_monthly_cap: int = 8000
     data_dir: Path = REPO_ROOT / "data"
     models_dir: Path = REPO_ROOT / "models"
+    # The built web app; the API serves it when it exists (`npm run build`, or the Docker image).
+    web_dir: Path = REPO_ROOT / "frontend" / "dist"
 
 
 @lru_cache

@@ -29,7 +29,8 @@ backend/            Python package (src/fundoscope) and tests
 frontend/           React web app (prototype: parcel history)
 notebooks/          exploration notebooks (outputs stripped)
 docs/               requirements, architecture, evaluation
-docker-compose.yml  local PostGIS
+Dockerfile          the app image (API, worker, built web app)
+docker-compose.yml  PostGIS and the app
 ```
 
 Module boundaries, dependency rules, and the per-module checklist are in [docs/architecture.md](docs/architecture.md). The dependency rules are enforced in CI with `lint-imports`.
@@ -68,6 +69,24 @@ Requirements: [uv](https://docs.astral.sh/uv/), Node.js 20.19+ or 22.12+, Docker
    npm install
    npm run dev
    ```
+
+## Run everything with Docker
+
+The demo runs the whole stack in two containers: PostGIS and the app (the API, its background worker, and the built web app). Requirements: Docker with Compose, and a `.env` with the Copernicus client (setup step 1). From the repository root:
+
+```
+docker compose up -d --build
+```
+
+Then open http://localhost:8080 (the valley dashboard is at http://localhost:8080/valle/majes, the API docs at http://localhost:8080/docs). The app brings the database tables up to date when it starts. The credentials are read from `.env` when the container starts and never go into the image; `data/` (labels, pixels, the valley's images) and `models/` stay on the host and are mounted into the container, so the image holds only code. The commands below run inside the app container the same way, for example:
+
+```
+docker compose exec app fundoscope valley refresh majes --dry-run
+docker compose logs -f app
+docker compose down          # stops both; the database keeps its data in a Docker volume
+```
+
+`APP_PORT` in `.env` changes the port (8080 by default).
 
 ## Usage
 

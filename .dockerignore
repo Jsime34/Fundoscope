@@ -1,0 +1,22 @@
+# Only the source goes into the image: never secrets, data, models, or local builds.
+.env
+.env.*
+!.env.example
+.git
+.github
+.claude
+private
+data
+models
+notebooks
+docs
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage
+backend/tests
+*.docx
