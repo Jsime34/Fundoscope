@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from shapely.geometry import mapping
 
+from fundoscope.analysis import GroundwaterCheck, groundwater_check
 from fundoscope.db import DONE, Job, StoredParcel
 from fundoscope.ingest import Parcel, zone_label
 from fundoscope.pipeline import ParcelHistory
@@ -91,6 +92,21 @@ class NeighborsOut(BaseModel):
     bands: list[NeighborBandOut]
 
 
+class AquiferOut(BaseModel):
+    name: str  # "Ica", "Villacurí", or "Lanchas"
+    full_name: str  # as ANA names it
+    share: float  # of the parcel's area, 0..1
+    approximate: bool  # the outline is not ANA's official map of the ban
+    source: str
+
+
+class GroundwaterOut(BaseModel):
+    aquifers: list[AquiferOut]  # under ANA's well ban, that the parcel is over (FR-10)
+    in_ban_zone: float  # share of the parcel over any of them, 0..1
+    resolutions: list[str]  # that apply; empty when the parcel is outside every aquifer
+    outlines: dict | None  # GeoJSON FeatureCollection of the aquifers near the parcel
+
+
 class JobOut(BaseModel):
     id: UUID
     parcel_id: UUID | None
@@ -113,6 +129,7 @@ class HistoryOut(BaseModel):
     campaigns: list[CampaignOut]
     flags: list[FlagOut] = []
     neighbors: NeighborsOut | None = None
+    groundwater: GroundwaterOut | None = None
     series: list[SeriesPoint]  # cleaned and smoothed, every 5 days
     observations: list[ObservationPoint]  # clear satellite dates actually used
 
@@ -202,6 +219,7 @@ def history_out(
             for flag in history.flags
         ],
         neighbors=neighbors_out(history.neighbors),
+        groundwater=groundwater_out(groundwater_check(parcel.geometry, parcel.utm_epsg)),
         series=[
             SeriesPoint(
                 date=day.date(), ndvi=_num(row["ndvi_smooth"]), ndwi=_num(row["ndwi_smooth"])
@@ -236,6 +254,36 @@ def neighbors_out(report: NeighborReport | None) -> NeighborsOut | None:
             )
             for band in report.bands
         ],
+    )
+
+
+def groundwater_out(check: GroundwaterCheck) -> GroundwaterOut:
+    """The groundwater check in the API's shape, with the outlines near the parcel."""
+    outlines = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"name": aquifer.name, "approximate": aquifer.approximate},
+                "geometry": mapping(aquifer.outline),
+            }
+            for aquifer in check.nearby
+        ],
+    }
+    return GroundwaterOut(
+        aquifers=[
+            AquiferOut(
+                name=s.aquifer.name,
+                full_name=s.aquifer.full_name,
+                share=round(s.share, 4),
+                approximate=s.aquifer.approximate,
+                source=s.aquifer.source,
+            )
+            for s in check.shares
+        ],
+        in_ban_zone=round(check.in_ban_zone, 4),
+        resolutions=list(check.resolutions),
+        outlines=outlines if check.nearby else None,
     )
 
 

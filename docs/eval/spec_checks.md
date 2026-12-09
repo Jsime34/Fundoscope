@@ -127,3 +127,42 @@ The badge "stored: nothing new downloaded" next to the cost is not in the PDF: i
 visit, not the parcel. Firefox is not installed on this computer, so the export in Firefox is
 left to the manual browser check.
 
+## FR-10: groundwater restrictions against QGIS
+
+The measure: the report names the aquifer, the share of the parcel inside it, and the
+resolutions that apply (R.J. N° 330-2011-ANA and R.J. N° 0076-2025-ANA); for three test parcels
+(inside, partly inside, and outside), the share agrees with QGIS within 1 percentage point; and
+boundaries that had to be digitized from official maps are labeled "approximate".
+
+Checked on 2026-12-09. The three test parcels are 300 m squares near Ica, in public areas
+(`docs/eval/fr10_test_parcels.geojson`): one in the valley's farmland east of Ica city, one
+centered on the west edge of the Ica aquifer, and one in the desert 5 km west of it. QGIS 3.44
+(`qgis_process`) intersected them with `aquifers.geojson` (`native:intersection`) and measured
+the areas on the WGS 84 ellipsoid and in UTM 18S (`native:fieldcalculator`).
+
+| Test parcel | Aquifer | Fundoscope | QGIS, ellipsoid | QGIS, UTM 18S | Difference |
+|---|---|---:|---:|---:|---:|
+| Inside | Ica | 100 % | 100.00 % | 100.00 % | 0.00 points |
+| Partly inside | Ica | 33.2 % | 33.23 % | 33.23 % | 0.00 points |
+| Outside | none | none | none | none | 0.00 points |
+
+**Result: passed.** Both measure the same outlines with the same geometry engine (GEOS), so the
+shares agree to the hundredth of a point; the test is that Fundoscope measures them correctly.
+The report of ARE-0001 (Majes, 400 km away) says it is not over any of the aquifers. The report
+of a parcel over the Ica and Villacurí outlines was checked in headless Chrome with a test result
+put into the report the browser received: the page lists both aquifers with their shares, the
+"Approximate" label, and the two resolutions, the map shows the outlines, and the PDF has the same
+section and the outlines in its map (1.0 s from click to file).
+
+The outlines are approximate, and the report says so. ANA publishes its map of the ban (the
+AcuiferosVeda layer on geosnirh.ana.gob.pe), but every ANA server refused connections from this
+computer, from a web-fetch service, and from the Internet Archive. R.J. N° 330-2011-ANA defines
+the three aquifers by district, not by coordinates. The outlines therefore come from ANA's
+aquifer map (2014): Ica and Villacurí unchanged, and Lanchas as its Pisco aquifer on the left bank
+of the Pisco river (OpenStreetMap). That map is coarse: some edges are straight study-area cuts,
+and Villacurí overlaps both neighbors, so a parcel can be over two aquifers (each share is shown,
+and the share in the ban zone counts the overlap once). The Lanchas outline (782 km²) is probably
+too large: a journal article (Universidad Ricardo Palma's *Pluriversidad*; seen only as a search
+excerpt, since the article sits behind a bot check) puts the three aquifers at 1,765.92 km² in
+all, while these outlines cover 1,979 km² with the overlaps counted once.
+

@@ -4,6 +4,7 @@ import { fetchStoredHistory, startAnalysis, uploadParcel, waitForJob } from "./a
 import CampaignTable from "./components/CampaignTable";
 import CropTimeline from "./components/CropTimeline";
 import FlagsPanel from "./components/FlagsPanel";
+import GroundwaterPanel from "./components/GroundwaterPanel";
 import NeighborsPanel from "./components/NeighborsPanel";
 import NdviChart from "./components/NdviChart";
 import ParcelMap from "./components/ParcelMap";
@@ -144,6 +145,7 @@ export default function App() {
                 geometry={result.parcel.geometry}
                 bounds={result.parcel.bounds}
                 ring={result.neighbors?.ring ?? null}
+                aquifers={result.groundwater?.outlines ?? null}
                 mapRef={mapRef}
               />
             </div>
@@ -185,6 +187,11 @@ export default function App() {
               <h2>{SECTIONS.neighbors}</h2>
               <NeighborsPanel neighbors={result.neighbors ?? null} />
             </div>
+          </div>
+
+          <div className="card">
+            <h2>{SECTIONS.groundwater}</h2>
+            <GroundwaterPanel groundwater={result.groundwater ?? null} />
           </div>
         </main>
       )}

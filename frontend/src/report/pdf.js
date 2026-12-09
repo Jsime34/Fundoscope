@@ -11,8 +11,16 @@ import { createRoot } from "react-dom/client";
 import { CAMPAIGN_COLUMNS, campaignCells } from "../components/CampaignTable";
 import { CROP_HINT, campaignFlags, campaignLabel, cropText } from "../components/CropTimeline";
 import { flagFacts, NO_FLAGS } from "../components/FlagsPanel";
+import {
+  APPROXIMATE_NOTE,
+  aquiferRows,
+  GROUNDWATER_HINT,
+  groundwaterSummary,
+  resolutionsText,
+} from "../components/GroundwaterPanel";
 import NdviChart, { CHART_HEIGHT, LEGEND_HEIGHT, SERIES } from "../components/NdviChart";
 import { bandLabel, bandText, NEIGHBORS_HINT } from "../components/NeighborsPanel";
+import { AQUIFER_COLOR } from "../components/ParcelMap";
 import { parcelLine, parcelName, summaryFacts, summaryNotes } from "../components/SummaryCard";
 import { dash, shortDate } from "../format";
 import { ATTRIBUTION, CHART_HINT, DISCLAIMER, MAP_ATTRIBUTION, SECTIONS } from "./text";
@@ -81,6 +89,7 @@ export async function buildReportPdf({ result, map, today = new Date() }) {
   y = campaignsSection(doc, result, y);
   y = flagsSection(doc, result, y);
   y = neighborsSection(doc, result, y);
+  y = groundwaterSection(doc, result, y);
   sourcesSection(doc, y);
   footers(doc, result);
   return doc;
@@ -99,14 +108,14 @@ async function pictureOfMap(map) {
   const latitude = (map.getCenter().lat * Math.PI) / 180;
   const metersPerPixel =
     (2 * Math.PI * EARTH_RADIUS_M * Math.cos(latitude)) / (512 * 2 ** map.getZoom());
-  const ring = map.getLayer("ring-line")
-    ? map.getLayoutProperty("ring-line", "visibility") === "visible"
-    : false;
+  const shown = (layer) =>
+    map.getLayer(layer) ? map.getLayoutProperty(layer, "visibility") === "visible" : false;
   return {
     data: canvas.toDataURL("image/jpeg", 0.9),
     ratio: canvas.height / canvas.width,
     metersAcross: metersPerPixel * map.getContainer().clientWidth,
-    ring,
+    ring: shown("ring-line"),
+    aquifers: shown("aquifer-line"),
   };
 }
 
@@ -225,6 +234,11 @@ function mapSection(doc, picture, y) {
   doc.setFillColor(MAP_OUTLINE).rect(x, y - 2.2, 3, 2.2, "F");
   doc.text(legend, x + 4.5, y);
   doc.text(MAP_ATTRIBUTION, x + width, y, { align: "right" });
+  if (picture.aquifers) {
+    y += 3.8;
+    doc.setFillColor(AQUIFER_COLOR).rect(x, y - 2.2, 3, 2.2, "F");
+    doc.text("Blue: aquifers where ANA bans new wells (approximate boundaries).", x + 4.5, y);
+  }
   return y + 5;
 }
 
@@ -356,6 +370,27 @@ function neighborsSection(doc, result, y) {
     columnStyles: { 0: { cellWidth: 38 }, 2: { halign: "right" }, 4: { halign: "right" } },
   });
   return doc.lastAutoTable.finalY + 6;
+}
+
+function groundwaterSection(doc, result, y) {
+  const groundwater = result.groundwater ?? null;
+  const rows = aquiferRows(groundwater);
+  // Keep the section on one page: summary, table, resolutions, and note.
+  y = heading(doc, SECTIONS.groundwater, y, rows.length ? 30 + 7 * rows.length : 8);
+  if (!rows.length) return paragraph(doc, groundwaterSummary(groundwater), y, { color: INK, size: 8.5 }) + 4;
+  y = paragraph(doc, groundwaterSummary(groundwater), y, { color: INK, size: 8.5 });
+  autoTable(doc, {
+    ...TABLE,
+    startY: y,
+    head: [["Aquifer", "Share of the parcel", "Boundary"]],
+    body: rows.map(([name, share, boundary]) => [name, share.replace(" of the parcel", ""), boundary]),
+    columnStyles: { 1: { halign: "right", cellWidth: 34 }, 2: { cellWidth: 40 } },
+  });
+  y = doc.lastAutoTable.finalY + 2;
+  y = paragraph(doc, resolutionsText(groundwater), y, { color: INK, size: 8.5 });
+  const approximate = groundwater.aquifers.some((a) => a.approximate);
+  y = paragraph(doc, `${GROUNDWATER_HINT}${approximate ? ` ${APPROXIMATE_NOTE}` : ""}`, y);
+  return y + 4;
 }
 
 function sourcesSection(doc, y) {

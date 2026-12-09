@@ -137,12 +137,15 @@ h1, h2, h3, p { margin: 0; }
 .map { width: 100%; height: 100%; min-height: 420px; }
 
 .map-wrap { position: relative; width: 100%; height: 100%; min-height: 420px; }
+.map-toggles { position: absolute; top: 10px; left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .map-toggle {
-  position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; gap: 6px;
   background: rgba(252, 252, 251, 0.92); border-radius: 6px; padding: 5px 9px; font-size: 13px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); cursor: pointer;
 }
 .map-toggle input { accent-color: var(--brand); }
+
+.swatch-line { display: inline-block; width: 16px; border-top: 2px dashed; }
 
 /* Neighbors (FR-08) */
 .neighbor-rows { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 14px; }
@@ -210,3 +213,12 @@ tbody tr:hover { background: #f4f4f1; }
 .meter .fill { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
 
 .footer { margin-top: 26px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+/* Groundwater restrictions (FR-10) */
+.groundwater-summary { margin: 4px 0 10px; font-weight: 600; }
+.aquifer-rows { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.aquifer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.aquifer-name { font-weight: 600; }
+.aquifer-share { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.aquifer-row .muted { color: var(--muted); font-size: 12.5px; }
+.groundwater-resolutions { margin: 0 0 6px; font-size: 13.5px; }

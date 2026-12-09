@@ -4,7 +4,8 @@ Abandonment/crop-change/anomaly flags, neighbor ring comparison, ANA water check
 assembly (FR-07, FR-27, FR-08, FR-09, FR-10).
 
 Submodules: `flags` (flags on a parcel's campaign table), `neighbors` (a campaign's
-percentile band among the farmland 50 m to 2 km around the parcel, FR-08).
+percentile band among the farmland 50 m to 2 km around the parcel, FR-08), `groundwater`
+(the share of the parcel over aquifers where ANA bans new wells, FR-10).
 """
 
 from fundoscope.analysis.flags import (
@@ -23,6 +24,14 @@ from fundoscope.analysis.flags import (
     crop_change_flags,
     low_data_flags,
 )
+from fundoscope.analysis.groundwater import (
+    RESOLUTIONS,
+    Aquifer,
+    AquiferShare,
+    GroundwaterCheck,
+    groundwater_check,
+    load_aquifers,
+)
 from fundoscope.analysis.neighbors import (
     BANDS,
     UNDERPERFORMING,
@@ -38,7 +47,13 @@ __all__ = [
     "ABANDONMENT",
     "ANOMALY",
     "BANDS",
+    "RESOLUTIONS",
     "UNDERPERFORMING",
+    "Aquifer",
+    "AquiferShare",
+    "GroundwaterCheck",
+    "groundwater_check",
+    "load_aquifers",
     "NeighborBand",
     "band_of",
     "campaign_ndvi",

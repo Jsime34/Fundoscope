@@ -196,6 +196,18 @@ def test_a_parcel_outside_the_pilot_area_gets_a_note(analyze, parcel_geojson):
     assert "only available inside the pilot area" in neighbors["note"]
 
 
+def test_a_parcel_over_a_banned_aquifer_gets_the_groundwater_check(analyze, parcel_geojson):
+    groundwater = analyze(parcel_geojson)[1].json()["groundwater"]
+
+    # The test parcel is near Ica: wholly over the Ica aquifer (FR-10).
+    assert [(a["name"], a["share"]) for a in groundwater["aquifers"]] == [("Ica", 1.0)]
+    assert groundwater["aquifers"][0]["approximate"] is True
+    assert groundwater["in_ban_zone"] == 1.0
+    assert groundwater["resolutions"] == ["R.J. N° 330-2011-ANA", "R.J. N° 0076-2025-ANA"]
+    names = [f["properties"]["name"] for f in groundwater["outlines"]["features"]]
+    assert "Ica" in names
+
+
 def test_a_parcel_inside_a_counted_valley_is_compared_with_its_neighbors(analyze, neighbor_valley):
     valleys, parcel_file = neighbor_valley
     app.dependency_overrides[history_api.counted_valleys] = lambda: valleys

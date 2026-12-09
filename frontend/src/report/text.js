@@ -6,6 +6,7 @@ export const SECTIONS = {
   campaigns: "Campaign by campaign",
   flags: "Flags",
   neighbors: "Compared with the farmland around it",
+  groundwater: "Groundwater restrictions",
 };
 
 export const CHART_HINT = "Shaded bands: agricultural campaigns, August to July";
