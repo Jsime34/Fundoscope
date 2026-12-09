@@ -43,6 +43,11 @@ def parcel_store() -> Iterator[ParcelStore]:
         yield SqlParcelStore(session)
 
 
+# Commit before the answer is sent (FastAPI's default commits after): the page starts the
+# analysis as soon as the upload answers, and must find the parcel saved.
+Parcels = Annotated[ParcelStore, Depends(parcel_store, scope="function")]
+
+
 @router.post(
     "/parcels",
     response_model=ParcelOut,
@@ -51,9 +56,7 @@ def parcel_store() -> Iterator[ParcelStore]:
         422: {"description": "The file is not a usable parcel"},
     },
 )
-def upload_parcel(
-    file: UploadFile, store: Annotated[ParcelStore, Depends(parcel_store)]
-) -> ParcelOut:
+def upload_parcel(file: UploadFile, store: Parcels) -> ParcelOut:
     """Validate and store a KML, KMZ, or GeoJSON parcel (nothing is downloaded yet).
 
     The same outline uploaded again, in any format, is the same parcel, with the same id.
@@ -77,7 +80,7 @@ def upload_parcel(
 def start_parcel_analysis(
     parcel_id: UUID,
     request: Request,
-    store: Annotated[ParcelStore, Depends(parcel_store)],
+    store: Parcels,
     jobs: Annotated[JobStore, Depends(job_store)],
 ) -> JobOut:
     """Queue an analysis of a stored parcel and answer at once with the job.
@@ -93,7 +96,7 @@ def start_parcel_analysis(
 
 
 @router.get("/parcels", response_model=list[StoredParcelOut])
-def list_parcels(store: Annotated[ParcelStore, Depends(parcel_store)]) -> list[StoredParcelOut]:
+def list_parcels(store: Parcels) -> list[StoredParcelOut]:
     """The stored parcels, newest first."""
     return [
         StoredParcelOut(
@@ -114,7 +117,7 @@ def list_parcels(store: Annotated[ParcelStore, Depends(parcel_store)]) -> list[S
 )
 def get_parcel_history(
     parcel_id: UUID,
-    store: Annotated[ParcelStore, Depends(parcel_store)],
+    store: Parcels,
     jobs: Annotated[JobStore, Depends(job_store)],
     valleys: Annotated[CountedValleys, Depends(counted_valleys)],
 ) -> HistoryOut:

@@ -30,6 +30,7 @@ const PAGE = { width: 210, height: 297 };
 const MARGIN = 14;
 const WIDTH = PAGE.width - 2 * MARGIN;
 const FOOTER = 16; // room for the notice and the page number
+const FOOTER_SIDE = 30; // mm on the footer's right, for the parcel name and the page number
 const BOTTOM = PAGE.height - FOOTER;
 const MAP_MAX_HEIGHT = 112;
 const CHART_WIDTH = 1000; // px: the chart is drawn this wide, whatever the screen
@@ -192,8 +193,9 @@ function header(doc, result, today) {
   });
   y += 8;
   doc.setFont("helvetica", "bold").setFontSize(17).setTextColor(INK);
-  doc.text(parcelName(result.parcel), MARGIN, y);
-  y += 6;
+  const name = doc.splitTextToSize(parcelName(result.parcel), WIDTH); // a long name wraps
+  doc.text(name, MARGIN, y);
+  y += 6 + (name.length - 1) * 17 * 0.42;
   doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(MUTED);
   doc.text(parcelLine(result.parcel), MARGIN, y);
   return y + 4;
@@ -405,14 +407,15 @@ function footers(doc, result) {
   const notice = doc
     .setFont("helvetica", "normal")
     .setFontSize(7)
-    .splitTextToSize(`${ATTRIBUTION} ${DISCLAIMER}`, WIDTH - 30);
+    .splitTextToSize(`${ATTRIBUTION} ${DISCLAIMER}`, WIDTH - FOOTER_SIDE);
+  const name = fitText(doc, parcelName(result.parcel), FOOTER_SIDE - 3);
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page);
     const top = PAGE.height - FOOTER + 5;
     doc.setDrawColor(RULE).setLineWidth(0.2).line(MARGIN, top - 3.5, PAGE.width - MARGIN, top - 3.5);
     doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(MUTED);
     doc.text(notice, MARGIN, top);
-    doc.text(`${parcelName(result.parcel)}`, PAGE.width - MARGIN, top, { align: "right" });
+    doc.text(name, PAGE.width - MARGIN, top, { align: "right" });
     doc.text(`Page ${page} of ${pages}`, PAGE.width - MARGIN, top + 3.2, { align: "right" });
   }
 }
@@ -434,6 +437,14 @@ function paragraph(doc, text, y, { color = MUTED, size = 8 } = {}) {
   y = room(doc, y, height + 1);
   doc.text(lines, MARGIN, y + size * 0.32);
   return y + height + 1.5;
+}
+
+// `text` in the current font, cut short with "..." if it is wider than `width` mm.
+function fitText(doc, text, width) {
+  if (doc.getTextWidth(text) <= width) return text;
+  let cut = text;
+  while (cut.length > 1 && doc.getTextWidth(`${cut}...`) > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}...`;
 }
 
 function room(doc, y, needed) {

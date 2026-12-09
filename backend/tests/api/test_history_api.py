@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 from fundoscope.analysis import Flag
@@ -34,6 +35,33 @@ def test_the_same_outline_is_the_same_parcel(client, parcel_geojson):
     first = upload(client, parcel_geojson).json()
 
     assert upload(client, parcel_geojson, "again.geojson").json()["id"] == first["id"]
+
+
+def test_the_upload_is_committed_before_the_answer_is_sent(store, parcel_geojson):
+    """The page starts the analysis as soon as the upload answers, so the parcel must be saved
+    by then (found in the end-to-end run: a 404 "There is no such parcel" right after upload)."""
+    events = []
+
+    def recording_store():
+        yield store
+        events.append("committed")
+
+    async def watched_app(scope, receive, send):
+        async def note_and_send(message):
+            if message["type"] == "http.response.start":
+                events.append("answered")
+            await send(message)
+
+        await app(scope, receive, note_and_send)
+
+    app.dependency_overrides[history_api.parcel_store] = recording_store
+    try:
+        response = upload(TestClient(watched_app), parcel_geojson)
+    finally:
+        app.dependency_overrides = {}
+
+    assert response.status_code == 200
+    assert events == ["committed", "answered"]
 
 
 def test_an_invalid_file_is_a_422_with_the_reason(client):

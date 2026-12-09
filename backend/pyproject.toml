@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Satellite crop monitoring and parcel due diligence for coastal Peru"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.121",  # Depends(scope="function")
     "uvicorn[standard]>=0.30",
     "pydantic-settings>=2.4",
     "sqlalchemy>=2.0",

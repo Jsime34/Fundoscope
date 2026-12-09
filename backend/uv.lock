@@ -760,7 +760,7 @@ transformer = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.13" },
     { name = "defusedxml", specifier = ">=0.7" },
-    { name = "fastapi", specifier = ">=0.115" },
+    { name = "fastapi", specifier = ">=0.121" },
     { name = "geoalchemy2", specifier = ">=0.15" },
     { name = "geopandas", specifier = ">=1.0" },
     { name = "h5netcdf", specifier = ">=1.3" },
