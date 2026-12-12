@@ -7,6 +7,14 @@ import { imageryStyle, MAX_ZOOM } from "../basemap";
 
 const STYLE = imageryStyle("Imágenes © Esri, Maxar, Earthstar Geographics");
 
+// The map controls' own texts (tooltips and screen readers), which MapLibre has in English.
+const SPANISH = {
+  "Map.Title": "Mapa",
+  "NavigationControl.ZoomIn": "Acercar",
+  "NavigationControl.ZoomOut": "Alejar",
+  "AttributionControl.ToggleAttribution": "Mostrar u ocultar las fuentes",
+};
+
 function boundsOf(corners) {
   const lons = corners.map((c) => c[0]);
   const lats = corners.map((c) => c[1]);
@@ -28,6 +36,7 @@ export default function ValleyMap({ corners, farmlandImage, classImage, visible,
       fitBoundsOptions: { padding: 12 },
       maxZoom: MAX_ZOOM,
       attributionControl: { compact: true },
+      locale: SPANISH,
     });
     instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
     instance.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
