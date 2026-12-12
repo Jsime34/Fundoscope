@@ -37,19 +37,33 @@ Fundoscope's values come from ARE-0001's daily table (`observations.csv`, writte
 pixels), one before and two after the January 2022 change in Sentinel-2 processing, with a low, a
 middle, and a high NDVI.
 
-| Date | Fundoscope mean NDVI | Copernicus Browser mean NDVI | Difference |
-|---|---:|---:|---:|
-| 2019-08-03 | 0.744 | | |
-| 2022-06-28 | 0.207 | | |
-| 2025-01-23 | 0.447 | | |
+| Date | Fundoscope mean NDVI | Copernicus Browser mean NDVI | Difference | Within ±0.03 |
+|---|---:|---:|---:|---|
+| 2019-08-03 | 0.744 | 0.711 | +0.033 | no |
+| 2022-06-28 | 0.207 | 0.201 | +0.006 | yes |
+| 2025-01-23 | 0.447 | 0.429 | +0.018 | yes |
 
-**Result: pending** (measured by hand in Copernicus Browser).
+**Result: not met.** Two of the three dates agree within ±0.03; 2019-08-03 is over the limit by
+0.003. The three dates were chosen before Copernicus Browser was read, and they were not changed
+afterwards.
 
-In Copernicus Browser (https://browser.dataspace.copernicus.eu, signed in): upload the parcel's
-KML as the area of interest, choose Sentinel-2 L2A and the NDVI layer, open the area's
-statistical information, set the maximum cloud cover to 100 % and a period that includes the
-date, and read the mean on that date (or download the CSV). Copernicus Browser chooses its own
-pixels along the parcel's edge, so differences of about 0.01 are expected.
+The downloaded files also hold the other dates of those three months. On all 17 clear dates
+Fundoscope is the higher of the two, by 0.004 to 0.035 (0.020 on average), and 13 of the 17 are
+within ±0.03. The difference is larger when the parcel holds both very green and bare pixels
+(July 2019) and almost disappears when the whole parcel is bare (June 2022).
+
+The cause is the pixel grid, not the NDVI formula. Fundoscope asks for 10 m pixels in the parcel's
+UTM zone; Copernicus Browser uses a grid of 10 units in Web Mercator, the projection of its map. On
+2026-12-12 Fundoscope's own request, with its own NDVI script, was repeated for 2019-08-03 on that
+Web Mercator grid. It returned the same numbers as Copernicus Browser's file: a mean of 0.71087, 720
+pixels in the block, and 399 in the parcel (Fundoscope's grid has 355). On a different grid, the
+pixels along the edge mix the crop and the bare ground around it differently.
+
+To repeat it in Copernicus Browser (https://browser.dataspace.copernicus.eu, signed in): upload the
+parcel's KML as the area of interest, choose Sentinel-2 L2A and the NDVI layer, and open the area's
+statistical information (the chart over time, not the histogram or the Spectral explorer). Set the
+maximum cloud cover to 100 % and a period that includes the date, download the CSV, and read
+`C0/mean` on that date.
 
 ## FR-15: valley dashboard load time on Fast 4G
 
