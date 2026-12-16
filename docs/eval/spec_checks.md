@@ -138,8 +138,8 @@ The PDF is built in the browser from the report on screen: its texts come from t
 as the page's, the map is a picture of the map as it is shown (the neighbor ring too, when it is
 on), and the NDVI chart is drawn again at a fixed width, so a PDF made on a phone looks the same.
 The badge "stored: nothing new downloaded" next to the cost is not in the PDF: it describes the
-visit, not the parcel. Firefox is not installed on this computer, so the export in Firefox is
-left to the manual browser check.
+visit, not the parcel. The export was also checked by hand in Firefox 162 on 2026-12-16,
+on desktop and at 375 px: one click saved the PDF, with every section and the picture of the map.
 
 ## FR-10: groundwater restrictions against QGIS
 

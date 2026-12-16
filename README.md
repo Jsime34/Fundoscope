@@ -1,16 +1,56 @@
 # Fundoscope
-Fundoscope will turn usable Copernicus satellite data into: A live crop count for a valley: the hectares of each crop in the ground this campaign compared with past campaigns. It will be updated weekly. And, a multi-year history for any single parcel, so a fundo can be screened before anyone pays for a detailed appraisal.
 
-> **Status:** senior project in progress (September – December 2026). Pilot regions: Ica, La Libertad, and Piura, Peru.
+Fundoscope turns free Copernicus Sentinel-2 satellite imagery into two web products for the irrigated coast of Peru. Both use the same data pipeline and the same crop model:
 
-## What it will do
+- **A crop count for a valley:** the hectares of each crop this campaign, compared with the previous campaign at the same date, updated weekly.
+- **A history of a single parcel since 2018**, so a fundo can be screened before anyone pays for a detailed appraisal.
 
-- **Valley crop monitor:** classifies every farmed pixel in a pilot valley from Sentinel-2 imagery and reports the hectares of each crop for the current campaign (August–July) against previous ones, with error ranges. Refreshed weekly. Mobile-friendly, with Spanish labels.
-- **Parcel report:** upload a parcel boundary (KML or GeoJSON) and get its history since 2018: NDVI/NDWI per campaign, % of the area actively farmed, likely crop per campaign, abandonment and crop-change flags, a comparison with neighboring farmland, and a check against aquifers under a groundwater ban.
+> **Status:** BYU-Idaho CSE 499 senior project, September to December 2026. Pilot area: the Pampa de Majes, Arequipa, Peru. What was measured and what falls short is in the [evaluation report](docs/evaluation_report.md); how to use the app is in the [user guide](docs/user_guide.md).
+
+## What it does
+
+- **Valley crop monitor** (`/valle/majes`, made for a phone, in Spanish): classifies every 10 m pixel of farmland in the Pampa de Majes and shows the hectares of each crop this campaign (August to July) against the previous campaign at the same date, with corrected 95 % ranges and a crop map.
+- **Parcel report** (desktop, in English): upload a parcel boundary (KML, KMZ, or GeoJSON) and get its history since 2018: NDVI and NDWI over time, the % of the area actively farmed in each campaign, the likely crop of each campaign with the model's confidence, plain-language flags (possible abandonment, crop change, unusual campaign, low data), a comparison with the farmland around it, and a check against the aquifers where new wells are banned. The report can be saved as a PDF.
+- **Command line:** builds the training data, trains and tests the crop model, and refreshes the valley count.
+
+Fundoscope is a screening tool, not a legal or agronomic appraisal.
+
+## Results and limits
+
+- **Crop model:** a Random Forest with five classes (alfalfa, avocado, grape, other annual crops, fallow/bare), trained on 166 labeled parcels. It scores 0.94 macro-F1 in cross-validation, but got 2 of 4 field-verified campaigns right; it takes the partner's vineyard for "other annual crops", with low confidence.
+- **It is a model of the Pampa de Majes:** 162 of the 166 training parcels are there. Elsewhere on the coast, its crops are mostly low-confidence and should not be relied on.
+- **Valley count:** about 16,200 ha of farmland. The hectares are estimates; grape is probably undercounted, and avocado may be overcounted.
+- **Not done:** the public deployment on Google Cloud Run (the app runs locally with Docker) and the grape growth cycles.
+
+The details, with every requirement's result, are in the [evaluation report](docs/evaluation_report.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph compose["Docker Compose"]
+        subgraph app["app container"]
+            web["Web app<br/>parcel report · valley dashboard"] --> api["REST API<br/>+ background worker"]
+            cli["Command line<br/>fundoscope ..."] --> pipeline["pipeline"]
+            api --> pipeline
+            pipeline --> domain["Domain modules<br/>ingest · timeseries · ml<br/>analysis · valley"]
+            pipeline --> sentinel["sentinel adapter"]
+            pipeline --> dbadapter["db adapter"]
+        end
+        postgis[("PostGIS<br/>parcels · results · jobs<br/>valley counts")]
+    end
+    analyst["Analyst<br/>desktop browser"] --> web
+    farmer["Farmer<br/>phone browser"] --> web
+    dbadapter --> postgis
+    sentinel --> cdse["Copernicus Data Space Ecosystem<br/>Statistical API · openEO"]
+    pipeline --> files[("data/ and models/<br/>on the host")]
+```
+
+The web app talks only to the REST API. Analyses run in a background worker inside the API process. `pipeline` is the only module that combines the domain logic with I/O. The domain modules never touch the network or the database, which keeps their tests fast. Copernicus is called only when a parcel is analyzed or the valley is refreshed: a stored report or the valley dashboard costs nothing. The layers and the rules that CI enforces are in [docs/architecture.md](docs/architecture.md).
 
 ## Stack
 
-Python 3.12 · FastAPI · PostgreSQL + PostGIS · GeoPandas / Shapely / pyproj · Copernicus Data Space Ecosystem (Sentinel Hub Statistical API, openEO) · scikit-learn / PyTorch · React + Vite + MapLibre GL JS + Recharts + jsPDF · Docker · Google Cloud Run
+Python 3.12 · FastAPI · PostgreSQL + PostGIS · GeoPandas / Shapely / pyproj · Copernicus Data Space Ecosystem (Sentinel Hub Statistical API, openEO) · scikit-learn (PyTorch only for the optional model comparison) · React + Vite + MapLibre GL JS + Recharts + jsPDF · Docker Compose
 
 ## Repository layout
 
@@ -26,9 +66,9 @@ backend/            Python package (src/fundoscope) and tests
     pipeline/       end-to-end jobs that combine the modules above with I/O
     api/            REST API and job worker
     db/             models and migrations
-frontend/           React web app (prototype: parcel history)
+frontend/           React web app: parcel report and valley dashboard
 notebooks/          exploration notebooks (outputs stripped)
-docs/               requirements, architecture, evaluation
+docs/               architecture, user guide, evaluation report and its checks
 Dockerfile          the app image (API, worker, built web app)
 docker-compose.yml  PostGIS and the app
 ```
@@ -55,7 +95,7 @@ Requirements: [uv](https://docs.astral.sh/uv/), Node.js 20.19+ or 22.12+, Docker
    uv run pytest
    uv run lint-imports
    ```
-   The `db` tests create their own `fundoscope_test` database on the same server; without a running database they are skipped. `uv run fundoscope db tables` lists the tables with their rows and spatial indexes.
+   `uv run --group transformer pytest` also runs the Transformer tests, which a plain `uv run pytest` skips (CI runs them all). The `db` tests create their own `fundoscope_test` database on the same server; without a running database they are skipped. `uv run fundoscope db tables` lists the tables with their rows and spatial indexes.
 4. Run the API (http://localhost:8020/docs); it also runs the background worker that
    analyzes parcels:
    ```
@@ -92,13 +132,13 @@ docker compose down          # stops both; the database keeps its data in a Dock
 
 ### Web app
 
-With the database, the API, and the web app running (setup steps 2, 4, and 5), open http://localhost:5180 and drop a KML, KMZ, or GeoJSON parcel. The analysis runs on the server as a background job, and the page shows its progress. The first run downloads the parcel's history from Copernicus (about a minute and a half for a small parcel) and stores the parcel, its daily statistics, and its campaign results in PostGIS. Dropping the same outline again (in any file format) downloads only the dates since the last analysis, and a stored parcel can be reopened from the list on the start page with no satellite request at all. The data survive restarting the whole stack. The page shows the parcel on satellite imagery, the predicted crop of each campaign with the model's confidence (colored as on the valley map), the NDVI and NDWI curves since 2018, the campaign table with the % of the area actively farmed, and the flags, each with a "Why?" that lists its values, thresholds, and clear satellite dates. For a parcel inside the Pampa de Majes (once the valley is counted, below), it also compares the current campaign and the two before it with the farmland 50 m to 2 km around the parcel: each campaign's mean NDVI gets a band among its neighbors (below p10 to above p90), below p10 is flagged "underperforming", and the ring can be shown on the map. The comparison reads the valley's saved composites, so it costs nothing; outside the Pampa the page says it is only available there. Every report also checks the aquifers where ANA bans new wells (Ica, Villacurí, and Lanchas): the share of the parcel over each, the resolutions that apply (R.J. N° 330-2011-ANA and R.J. N° 0076-2025-ANA), and their outlines, which can be shown on the map. The outlines are approximate (see the data sources below); the check uses only the parcel's outline, so it costs nothing either.
+With the database, the API, and the web app running (setup steps 2, 4, and 5), open http://localhost:5180 and drop a KML, KMZ, or GeoJSON parcel (or use http://localhost:8080 with Docker). The analysis runs on the server as a background job, and the page shows its progress. The first run downloads the parcel's history from Copernicus (1½ to 6½ minutes for the small parcels of the end-to-end run, about 8 for 500 ha) and stores the parcel, its daily statistics, and its campaign results in PostGIS. Dropping the same outline again (in any file format) downloads only the dates since the last analysis, and a stored parcel can be reopened from the list on the start page with no satellite request at all. The neighbor comparison reads the valley's saved composites and the groundwater check uses only the parcel's outline, so neither costs anything. How to read each part of the report is in the [user guide](docs/user_guide.md).
 
-**Download PDF** (under the parcel's summary) saves the report as a PDF in about a second: the map as it is shown (with a scale bar), the crop of each campaign, the NDVI chart, the campaign table, the flags with their values, the neighbor comparison, the groundwater check, and the attribution and disclaimer on every page. It is built in the browser from the report on screen, with the same texts, so every value matches the page; the PDF code loads only on the first click.
+**Download PDF** (under the parcel's summary) saves the report as a PDF in one or two seconds. It is built in the browser from the report on screen, with the same texts, so every value matches the page; the PDF code loads only on the first click.
 
 The same steps work through the API (try them at http://localhost:8020/docs): `POST /api/parcels` stores a parcel file and returns its id (422 with the reason for an unusable file, 413 over 5 MB); `POST /api/parcels/{id}/analyses` queues an analysis and answers at once with a job; `GET /api/jobs/{id}` shows the job going from `queued` to `running` (progress 0 to 100, with what it is doing) to `done` or `failed` (with the reason in plain language, e.g. when Copernicus is down); and `GET /api/parcels/{id}/history` returns the report, whose cost adds up all the parcel's analyses. The worker runs one analysis at a time inside the API process.
 
-The valley crop monitor is at http://localhost:5180/valle/majes, in Spanish and made for a phone. It shows the latest count saved by `fundoscope valley refresh majes` (below): the crop map over satellite imagery (the farmland, and one crop at a time: tap a crop in the list), and the hectares of each crop this campaign against the previous campaign at the same date, with the change and the corrected 95 % range. `GET /api/valleys/majes` reads the count from PostGIS and the map images from `data/valley/majes/maps/`; nothing on the page calls Copernicus.
+The valley crop monitor is at http://localhost:5180/valle/majes (http://localhost:8080/valle/majes with Docker), in Spanish and made for a phone. It shows the latest count saved by `fundoscope valley refresh majes` (below). `GET /api/valleys/majes` reads the count from PostGIS and the map images from `data/valley/majes/maps/`; nothing on the page calls Copernicus.
 
 ### Command line
 
@@ -109,7 +149,7 @@ cd backend
 uv run fundoscope history path/to/parcel.kml
 ```
 
-It prints the campaign table and saves `campaigns.csv`, `observations.csv`, `series.csv`, and an NDVI chart to `data/private/history/<parcel>/` (git-ignored). A full 8-year history of a small parcel costs about 20 Copernicus processing units (the free tier gives 10,000 per month). Add `--active-area` for the % of the area actively farmed per campaign; it downloads monthly composites through openEO and costs about 60 more openEO credits (also 10,000 free per month). Once the crop model is trained (`fundoscope model train`, below), the same composites also give the predicted crop of each complete campaign and the model's confidence; a campaign still in progress has no crop yet. The web app shows the crops as a timeline above its chart. For a parcel inside a counted valley, it also prints the neighbor comparison; that needs the database (where the valley counts are), and without it the comparison is skipped.
+It prints the campaign table and saves `campaigns.csv`, `observations.csv`, `series.csv`, and an NDVI chart to `data/private/history/<parcel>/` (git-ignored). A full 8-year history of a small parcel costs about 22 Copernicus processing units (the free tier gives 10,000 per month). Add `--active-area` for the % of the area actively farmed per campaign; it downloads monthly composites through openEO and costs about 60 more openEO credits (also 10,000 free per month). Once the crop model is trained (`fundoscope model train`, below), the same composites also give the predicted crop of each complete campaign and the model's confidence; a campaign still in progress has no crop yet. The web app shows the crops as a timeline above its chart. For a parcel inside a counted valley, it also prints the neighbor comparison; that needs the database (where the valley counts are), and without it the comparison is skipped.
 
 Both the command and the web app list the flags of the parcel's own history, each with the values behind it: possible abandonment (a campaign's active area below half of the parcel's earlier median), crop change (both predictions at least 60 % sure; perennials removed or established are named), unusual campaign (integrated NDVI more than 2.5 robust standard deviations from the parcel's other campaigns), and low data (fewer than 15 clear dates).
 
@@ -142,7 +182,7 @@ uv run fundoscope model train --report ../docs/eval/rf_cv.md
 
 It compares a few Random Forest settings by 5-fold cross-validation grouped by parcel (every fold is scored on parcels the model never saw), refits the best one on all training parcels, and saves `rf_v1.joblib`, `model_card.json`, and the report `rf_cv.md` to `models/` (git-ignored). It takes about a minute per setting. With the chosen setting it then trains the season-to-date models for the valley count: one per campaign length, from August alone to August-June, saved in `models/season/` (about 3 minutes in all). Their scores by month are in the same report. It refuses to train while a label check or an NDVI mismatch is pending. The field-verified parcels are never used here: they are scored once, with the final model. The latest report is [docs/eval/rf_cv.md](docs/eval/rf_cv.md).
 
-Once the model is frozen (in Week 12), score it on the partner's field-verified parcels:
+The frozen model (`rf_v1`) was scored once on the partner's field-verified parcels, on November 28: 2 of 4 campaigns right ([docs/eval/final.md](docs/eval/final.md)). The commands that did it:
 
 ```
 uv run fundoscope model final-test --dry-run
@@ -166,13 +206,15 @@ uv run fundoscope valley refresh majes --dry-run
 uv run fundoscope valley refresh majes --used-credits 1500
 ```
 
-It cuts the area into tiles of about 70 km², downloads the monthly composites it doesn't have yet, and keeps them in `data/valley/majes/` (git-ignored). The first run downloads three campaigns and ESA WorldCover (about 55 openEO requests, 385 credits, and two hours). Later runs download only the month in progress and the same days one year earlier (about 18 requests and 15 minutes a week). The farmland is every pixel whose NDVI passed 0.4 in one of the three campaigns, minus towns and water (WorldCover). Each farmland pixel is classified four times: this campaign so far with the season-to-date model of its months, the previous campaign at the same date with the same model, and the two previous campaigns whole. In a campaign in progress, an unsure pixel (top probability below 0.5) whose NDVI is rising from bare soil counts as "planted, not yet identifiable". It prints the hectares per class with 95 % ranges from the cross-validated confusion matrix (Olofsson et al., 2014) and the comparison with last year, and saves them in PostGIS (`valley_runs`, one row per run, with the area of interest in `valleys`), with a class map per count and the dashboard's images in `maps/` (the class maps are NetCDF and open in QGIS). The database must be running: the command checks it before downloading anything. A run stopped by the credit cap or by failures counts nothing; run it again to continue. The first run saves the tile grid in `grid.json`: you can redraw the area of interest later without downloading again, as long as it stays inside that grid.
+It cuts the area into tiles of about 70 km², downloads the monthly composites it doesn't have yet, and keeps them in `data/valley/majes/` (git-ignored). The first run downloads three campaigns and ESA WorldCover (about 55 openEO requests, 385 credits, and two hours). Later runs download only the month in progress and the same days one year earlier (about 18 requests; the two weekly refreshes in December took 9 and 11 minutes and 63 and 126 credits). The farmland is every pixel whose NDVI passed 0.4 in one of the three campaigns, minus towns and water (WorldCover). Each farmland pixel is classified four times: this campaign so far with the season-to-date model of its months, the previous campaign at the same date with the same model, and the two previous campaigns whole. In a campaign in progress, an unsure pixel (top probability below 0.5) whose NDVI is rising from bare soil counts as "planted, not yet identifiable". It prints the hectares per class with 95 % ranges from the cross-validated confusion matrix (Olofsson et al., 2014) and the comparison with last year, and saves them in PostGIS (`valley_runs`, one row per run, with the area of interest in `valleys`), with a class map per count and the dashboard's images in `maps/` (the class maps are NetCDF and open in QGIS). The database must be running: the command checks it before downloading anything. A run stopped by the credit cap or by failures counts nothing; run it again to continue. The first run saves the tile grid in `grid.json`: you can redraw the area of interest later without downloading again, as long as it stays inside that grid.
 
 ## Data sources and attribution
 
 - Contains modified Copernicus Sentinel data [2018–2026], processed through the Copernicus Data Space Ecosystem.
 - ESA WorldCover 10 m 2021 v200 (CC BY 4.0).
+- Basemap imagery in the web app: © Esri, Maxar, Earthstar Geographics.
 - Aquifer restrictions: Autoridad Nacional del Agua (ANA), R.J. N° 330-2011-ANA and R.J. N° 0076-2025-ANA. The outlines in `backend/src/fundoscope/analysis/aquifers.geojson` are approximate: ANA's official map of the ban (geosnirh.ana.gob.pe) refuses connections from outside Peru, so they come from ANA's aquifer map (`Acuifero.shp`, 2014, from the copy distributed by [GEO GPS Perú](https://www.geogpsperu.com/2018/07/mapa-de-acuiferos-ana-descargar.html)). That map has no Lanchas polygon, so Lanchas is its Pisco aquifer on the left bank of the Pisco river, as R.J. N° 330-2011-ANA describes it; the river is from OpenStreetMap (© OpenStreetMap contributors, ODbL). `backend/scripts/build_aquifers.py` rebuilds the file.
+- Training labels were identified by hand in Google Street View and satellite images. Only each label's link, month, and crop stage were recorded; no imagery was downloaded or copied. The labels are not included in this repository.
 - Field-verified parcels are private and are not included in this repository.
 
 ## Author

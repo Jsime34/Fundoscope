@@ -1,6 +1,6 @@
 # Evaluation report
 
-Fundoscope, CSE 499 senior project. Measured up to December 12, 2026. **Draft:** the items marked
+Fundoscope, CSE 499 senior project. Measured up to December 16, 2026. **Draft:** the items marked
 *open* still need a person to check them and will be filled in before delivery.
 
 This report says what was asked for, what was measured, and what falls short. The requirements
@@ -8,7 +8,7 @@ and their success measures are those of the submitted requirements specification
 
 ## Summary
 
-- **Must-have requirements (18):** 12 met, 1 partly met, 1 not met, and 4 open until a person
+- **Must-have requirements (18):** 13 met, 1 partly met, 1 not met, and 3 open until a person
   finishes a check.
 - **Stretch requirements (5):** 3 delivered (groundwater check, Transformer comparison, PDF export)
   and 2 not done (public deployment, growth cycles).
@@ -18,7 +18,10 @@ and their success measures are those of the submitted requirements specification
   [below](#the-crop-model).
 - **The model is a model of the Pampa de Majes.** 162 of its 166 training parcels are there. On the
   coast (Ica, La Libertad, Piura) its answers should not be relied on.
-- **The valley's hectares are estimates that nobody has checked on the ground yet.**
+- **The valley's hectares are estimates; grape looks undercounted, and avocado may be
+  overcounted.** The partner puts grape at about 3,000 ha; the map shows 1,417 ha, and the
+  corrected range is 1,776 to 3,078 ha. Less surely, the partner puts avocado at 500 to 1,000 ha;
+  the map shows 1,259 ha.
 
 ## How it was evaluated
 
@@ -46,10 +49,10 @@ and their success measures are those of the submitted requirements specification
 | FR-07 | Flag possible abandonment | **Met** | Raised on a parcel labeled fallow (ARE-0179: 0 % active in 2025/26); not raised on the steady ARE-0001. One known miss, see [Known limits](#known-limits) |
 | FR-08 | Compare with neighbors | **Met** | Bands for three campaigns of ARE-0001 at no extra cost; the "only in the pilot area" note outside Majes |
 | FR-09 | Flag anomalous campaigns | **Met** | Unit tests of both thresholds; "unusual campaign" and "low data" raised on real parcels with their values |
-| FR-11 | Interactive map | *Open* | Passed in Chrome 158 and Edge 158, on desktop and at phone width. Not checked in Firefox |
+| FR-11 | Interactive map | **Met** | Passed in Chrome 158, Edge 158, and Firefox 162, on desktop and at phone width: the map opens on the parcel with its credit, zoom buttons, and scale bar, and the neighbor ring shows and hides. In Firefox, checked by hand on December 16, also the rest of the report, the aquifer outlines, and the PDF |
 | FR-12 | Parcel report page | *Open* | Every section present; first analysis in 82 to 390 s, and 8.3 min for 500 ha (limit 10 min). The check with two first-time users is pending |
 | FR-13 | REST API with background jobs | **Met** | The job ID came back in 0.14 s or less (limit 1 s); analyses show their progress; a failed one ends with a readable error and the API keeps working; rate-limit answers were retried in the end-to-end run |
-| FR-14 | Count crop hectares in the valley | *Open* | 553 km² area of interest (limit 600); classes add up to the farmland; the two weekly refreshes took about 9 and 11 minutes (limit 60) and recorded 63 and 126 credits. The partner's review is pending |
+| FR-14 | Count crop hectares in the valley | *Open* | 553 km² area of interest (limit 600); classes add up to the farmland; the two weekly refreshes took about 9 and 11 minutes (limit 60) and recorded 63 and 126 credits. The partner's review of the hectares: grape undercounted, avocado probably overcounted, alfalfa not known, see [below](#what-the-partner-said). The partner's review of the map is pending |
 | FR-15 | Valley dashboard in Spanish | **Met** | Map complete in 2.84 s or less on Fast 4G (limit 3 s); no horizontal scrolling at 375 px; every label in Spanish (the map buttons' tooltips were still in English until December 12) |
 | FR-23 | Monthly cloud-free composites | **Met** | 7 credits per campaign of a small parcel (limit 10); months with no clear image stay empty |
 | FR-25 | Track processing costs | **Met** | Every report shows its cost. Stopping at the cap and resuming is checked by automated tests with a low cap |
@@ -140,6 +143,49 @@ How to read it:
   above last year and grape 9 % above; five days later, with December's images, they were 3 % above
   and level.
 
+### What the partner said
+
+On December 12 the partner, who farms in the Pampa, estimated that it has **about 3,000 ha of
+grape**. The figure is for the Pampa de Majes only, the same area Fundoscope counts, without Siguas
+or the river valley. It is an estimate from experience, not a measurement. Fundoscope's counts are
+all lower:
+
+| Count | Grape, mapped | Grape, corrected (95 % range) |
+|---|---:|---:|
+| 2026/27 so far (to December 10) | 1,417 ha | 2,427 ha (1,776 to 3,078) |
+| 2025/26, whole campaign | 1,375 ha | 1,830 ha (1,320 to 2,340) |
+| 2024/25, whole campaign | 1,237 ha | 1,692 ha (1,190 to 2,194) |
+
+- **If the partner is right, the map shows less than half of the grape.** 3,000 ha is inside the
+  corrected range of the current count, close to its top, but above the ranges of both whole
+  campaigns.
+- **The missing vineyards are probably counted as "other annual crops".** That is the mistake the
+  model makes in cross-validation, and the one it makes on the partner's own vineyard (ARE-0001).
+- **The grape labels are few:** 16 parcels, 14 of them in Majes, all next to roads. They may
+  not cover the different ages and trellises of the Pampa's vineyards.
+- **Nothing was changed to match the partner's figure.** The next step would be to label more
+  vineyards, retrain, and test on new field-verified parcels.
+
+Asked about the other crops, the partner put **avocado at 500 to 1,000 ha** and said he wasn't
+sure. He doesn't know the alfalfa area, so the alfalfa count has no outside check. Fundoscope's
+avocado counts are all higher:
+
+| Count | Avocado, mapped | Avocado, corrected (95 % range) |
+|---|---:|---:|
+| 2026/27 so far (to December 10) | 1,259 ha | 1,493 ha (1,137 to 1,849) |
+| 2025/26, whole campaign | 1,123 ha | 1,373 ha (1,070 to 1,675) |
+| 2024/25, whole campaign | 1,119 ha | 1,369 ha (1,067 to 1,671) |
+
+- **If the partner is right, the map overcounts avocado.** Every count, and every corrected range,
+  is above the top of the partner's estimate, though the ranges of the whole campaigns start only
+  about 70 ha above it.
+- **The labels don't explain it.** In cross-validation, every campaign the model called avocado
+  was avocado (35 of 35). The model for the campaign in progress, which only sees the months up to
+  December, was right on 35 of the 37 it called avocado. If the map overcounts, the extra fields
+  are probably of a kind the labels don't contain. That was not checked.
+- **The partner is less sure of this figure than of the grape one**, so it is weaker evidence.
+  Nothing was changed to match it.
+
 ## What falls short
 
 - **FR-04: one NDVI date is 0.003 over the limit.** On 2019-08-03 Fundoscope gives 0.744 and
@@ -196,9 +242,8 @@ Three smaller points:
 | Check | Requirement | Result |
 |---|---|---|
 | Partner confirms the farmed and idle campaigns of the partner's parcels | FR-05 | *open* |
-| Partner reviews the valley map and hectares | FR-14 | *open* |
+| Partner reviews the valley map and hectares | FR-14 | Grape: about 3,000 ha, more than the map shows. Avocado: 500 to 1,000 ha, not sure, less than the map shows. Alfalfa: not known. The map: *open* |
 | Two first-time users go from upload to report without help | FR-12 | *open* |
-| Map, report, and PDF in Firefox | FR-11 | *open* |
 | The worked example in the area-estimate test, checked against the printed paper (Olofsson et al., 2014, section 5) | FR-14 | *open* |
 
 ## How to repeat it
