@@ -8,7 +8,7 @@ and their success measures are those of the submitted requirements specification
 
 ## Summary
 
-- **Must-have requirements (18):** 13 met, 1 partly met, 1 not met, and 3 open until a person
+- **Must-have requirements (18):** 14 met, 2 partly met, 1 not met, and 1 open until the partner
   finishes a check.
 - **Stretch requirements (5):** 3 delivered (groundwater check, Transformer comparison, PDF export)
   and 2 not done (public deployment, growth cycles).
@@ -32,7 +32,7 @@ and their success measures are those of the submitted requirements specification
 | Final test | The frozen crop model on the partner's field-verified parcels | [final.md](eval/final.md) |
 | Checks against other software | Areas and aquifer shares against QGIS, NDVI against Copernicus Browser | [spec_checks.md](eval/spec_checks.md) |
 | End-to-end run | 13 parcels in 4 regions, 3 invalid files, and the valley, on the app as deployed | [e2e.md](eval/e2e.md) |
-| People | The partner's review and two first-time users | *open* |
+| People | Two first-time users (December 16) and the partner's review | The users: FR-12 below. The partner: [What the partner said](#what-the-partner-said); the farmed and idle campaigns are [still open](#still-open) |
 
 ## Results by requirement
 
@@ -50,9 +50,9 @@ and their success measures are those of the submitted requirements specification
 | FR-08 | Compare with neighbors | **Met** | Bands for three campaigns of ARE-0001 at no extra cost; the "only in the pilot area" note outside Majes |
 | FR-09 | Flag anomalous campaigns | **Met** | Unit tests of both thresholds; "unusual campaign" and "low data" raised on real parcels with their values |
 | FR-11 | Interactive map | **Met** | Passed in Chrome 158, Edge 158, and Firefox 162, on desktop and at phone width: the map opens on the parcel with its credit, zoom buttons, and scale bar, and the neighbor ring shows and hides. In Firefox, checked by hand on December 16, also the rest of the report, the aquifer outlines, and the PDF |
-| FR-12 | Parcel report page | *Open* | Every section present; first analysis in 82 to 390 s, and 8.3 min for 500 ha (limit 10 min). The check with two first-time users is pending |
+| FR-12 | Parcel report page | **Met** | Every section present; first analysis in 82 to 390 s, and 8.3 min for 500 ha (limit 10 min). On December 16, two people who had not seen the app went from upload to report without help |
 | FR-13 | REST API with background jobs | **Met** | The job ID came back in 0.14 s or less (limit 1 s); analyses show their progress; a failed one ends with a readable error and the API keeps working; rate-limit answers were retried in the end-to-end run |
-| FR-14 | Count crop hectares in the valley | *Open* | 553 km² area of interest (limit 600); classes add up to the farmland; the two weekly refreshes took about 9 and 11 minutes (limit 60) and recorded 63 and 126 credits. The partner's review of the hectares: grape undercounted, avocado probably overcounted, alfalfa not known, see [below](#what-the-partner-said). The partner's review of the map is pending |
+| FR-14 | Count crop hectares in the valley | **Partly met** | 553 km² area of interest (limit 600); classes add up to the farmland; the two weekly refreshes took about 9 and 11 minutes (limit 60) and recorded 63 and 126 credits, but they started late, see [below](#what-falls-short). The partner's review: the map looks good; grape undercounted, avocado probably overcounted, alfalfa not known, see [below](#what-the-partner-said) |
 | FR-15 | Valley dashboard in Spanish | **Met** | Map complete in 2.84 s or less on Fast 4G (limit 3 s); no horizontal scrolling at 375 px; every label in Spanish (the map buttons' tooltips were still in English until December 12) |
 | FR-23 | Monthly cloud-free composites | **Met** | 7 credits per campaign of a small parcel (limit 10); months with no clear image stay empty |
 | FR-25 | Track processing costs | **Met** | Every report shows its cost. Stopping at the cap and resuming is checked by automated tests with a low cap |
@@ -186,6 +186,8 @@ avocado counts are all higher:
 - **The partner is less sure of this figure than of the grape one**, so it is weaker evidence.
   Nothing was changed to match it.
 
+On December 16 the partner also looked at the valley map on the dashboard and said it looks good.
+
 ## What falls short
 
 - **FR-04: one NDVI date is 0.003 over the limit.** On 2019-08-03 Fundoscope gives 0.744 and
@@ -196,7 +198,8 @@ avocado counts are all higher:
   against a limit of 30. It had 1,246 satellite dates where the others had about 650, probably
   because two orbits overlap there. The other 12 parcels used 21.3 to 22.1.
 - **FR-14: the weekly refreshes started late.** The specification asks for one a week from
-  December 4. The first ran on December 7 and the second on December 12.
+  December 4. The first ran on December 7 and the second on December 12. The rest of FR-14 was
+  met, so it is partly met.
 
 ## Differences from the specification
 
@@ -242,8 +245,6 @@ Three smaller points:
 | Check | Requirement | Result |
 |---|---|---|
 | Partner confirms the farmed and idle campaigns of the partner's parcels | FR-05 | *open* |
-| Partner reviews the valley map and hectares | FR-14 | Grape: about 3,000 ha, more than the map shows. Avocado: 500 to 1,000 ha, not sure, less than the map shows. Alfalfa: not known. The map: *open* |
-| Two first-time users go from upload to report without help | FR-12 | *open* |
 | The worked example in the area-estimate test, checked against the printed paper (Olofsson et al., 2014, section 5) | FR-14 | *open* |
 
 ## How to repeat it
