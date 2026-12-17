@@ -1,15 +1,13 @@
 # Evaluation report
 
-Fundoscope, CSE 499 senior project. Measured up to December 16, 2026. **Draft:** the items marked
-*open* still need a person to check them and will be filled in before delivery.
+Fundoscope, CSE 499 senior project. Measured up to December 16, 2026.
 
 This report says what was asked for, what was measured, and what falls short. The requirements
 and their success measures are those of the submitted requirements specification (November 1, 2026).
 
 ## Summary
 
-- **Must-have requirements (18):** 14 met, 2 partly met, 1 not met, and 1 open until the partner
-  finishes a check.
+- **Must-have requirements (18):** 15 met, 2 partly met, and 1 not met.
 - **Stretch requirements (5):** 3 delivered (groundwater check, Transformer comparison, PDF export)
   and 2 not done (public deployment, growth cycles).
 - **The crop model scores 0.94 macro-F1 in cross-validation** (required 0.65, target 0.75), but it
@@ -32,7 +30,7 @@ and their success measures are those of the submitted requirements specification
 | Final test | The frozen crop model on the partner's field-verified parcels | [final.md](eval/final.md) |
 | Checks against other software | Areas and aquifer shares against QGIS, NDVI against Copernicus Browser | [spec_checks.md](eval/spec_checks.md) |
 | End-to-end run | 13 parcels in 4 regions, 3 invalid files, and the valley, on the app as deployed | [e2e.md](eval/e2e.md) |
-| People | Two first-time users (December 16) and the partner's review | The users: FR-12 below. The partner: [What the partner said](#what-the-partner-said); the farmed and idle campaigns are [still open](#still-open) |
+| People | Two first-time users (December 16) and the partner's review | The users: FR-12 below. The partner: FR-05 below and [What the partner said](#what-the-partner-said) |
 
 ## Results by requirement
 
@@ -44,7 +42,7 @@ and their success measures are those of the submitted requirements specification
 | FR-02 | Store parcels and results | **Met** | Stored reports reopen in 0.2 to 1.3 s, and 2.6 s for the first one after a restart (limit 3 s), with no satellite request; spatial index on both tables with geometry |
 | FR-03 | Daily Sentinel-2 statistics | **Partly met** | Every date since August 2018. About 22 processing units per parcel (limit 30), but 41.5 for one of the 13 parcels (PIU-1), see [below](#what-falls-short) |
 | FR-04 | NDVI and NDWI per date | **Not met** | Both formulas pass their unit tests. Against Copernicus Browser, two of three dates are within ±0.03; the third is off by 0.033, see [below](#what-falls-short) |
-| FR-05 | Summarize each campaign | *Open* | Metrics equal hand-computed values in the tests. The partner still has to confirm which campaigns were farmed or idle |
+| FR-05 | Summarize each campaign | **Met** | Metrics equal hand-computed values in the tests. ARE-0001, the partner's parcel in the app, shows all 8 complete campaigns as farmed (91 to 93 % active); on December 16 the partner confirmed it was farmed every year since 2018. The two paprika parcels of the final test were not analyzed in the app, so they were not part of this check |
 | FR-06 | Classify the crop | **Met** | Macro-F1 0.94 on 166 labeled parcels; field-verified accuracy reported: 2 of 4. The 22 fallow labels come from satellite images, see [Differences](#differences-from-the-specification) |
 | FR-07 | Flag possible abandonment | **Met** | Raised on a parcel labeled fallow (ARE-0179: 0 % active in 2025/26); not raised on the steady ARE-0001. One known miss, see [Known limits](#known-limits) |
 | FR-08 | Compare with neighbors | **Met** | Bands for three campaigns of ARE-0001 at no extra cost; the "only in the pilot area" note outside Majes |
@@ -244,7 +242,6 @@ Three smaller points:
 
 | Check | Requirement | Result |
 |---|---|---|
-| Partner confirms the farmed and idle campaigns of the partner's parcels | FR-05 | *open* |
 | The worked example in the area-estimate test, checked against the printed paper (Olofsson et al., 2014, section 5) | FR-14 | *open* |
 
 ## How to repeat it
